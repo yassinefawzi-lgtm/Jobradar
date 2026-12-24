@@ -23,14 +23,31 @@ export interface ParsedAlert {
 /** Expéditeurs pris en charge (et seuls e-mails que JobRadar lit et met à la corbeille). */
 export const ALERT_SENDERS = [
   "jobalert.indeed.com",
+  "match.indeed.com",
   "jobalerts-noreply@linkedin.com",
   "jobs-noreply@linkedin.com",
   "welcometothejungle.com",
-  "francetravail.fr",
+  "offre.francetravail.fr", // pas les courriers administratifs (rendez-vous, décisions)
   "apec.fr",
   "notification@emails.hellowork.com",
   "emploi@emails.hellowork.com",
 ];
+
+/** Boîtes personnelles dont la règle de transfert réexpédie les alertes (« TR : … »). */
+export function forwarders(env: Record<string, string | undefined> = process.env): string[] {
+  return (env.ALERT_FORWARDERS || "yassinefawzi@hotmail.fr").toLowerCase().split(/[\s,]+/).filter(Boolean);
+}
+
+/**
+ * Alerte réexpédiée par une de mes boîtes : retrouve l'expéditeur d'origine dans l'en-tête « De : … <adresse> ».
+ * Tout autre e-mail est rendu tel quel.
+ */
+export function unforward<T extends AlertEmail>(mail: T): T {
+  if (!forwarders().includes(mail.from.trim().toLowerCase()) || !/^\s*(tr|fwd?)\s*:/i.test(mail.subject)) return mail;
+  const head = (mail.html ? decodeEntities(mail.html.replace(/<(style|head)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")) : (mail.text ?? "")).trim().slice(0, 600);
+  const m = head.match(/^(?:De|From)\s*:[^<]{0,200}<\s*([^\s<>]+@[^\s<>]+)\s*>/i);
+  return m ? { ...mail, from: m[1].toLowerCase(), subject: mail.subject.replace(/^\s*(tr|fwd?)\s*:\s*/i, "") } : mail;
+}
 
 export function isAlertSender(from: string): boolean {
   const f = from.toLowerCase();
@@ -199,35 +216,147 @@ export const LINK_PATTERNS: LinkPattern[] = [
   { source: "hellowork", re: /hellowork\.com\/fr-fr\/emplois\/(\d+)\.html/, canonical: (m) => `https://www.hellowork.com/fr-fr/emplois/${m[1]}.html` },
 ];
 
-/** Lit les liens d'offres d'un e-mail : un lien = une offre ; titre = texte du lien. */
-export function parseByLinks(mail: AlertEmail): RawJob[] {
-  const html = mail.html ?? "";
-  const seen = new Map<string, RawJob>();
-  for (const m of html.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
-    const href = unwrapTracking(decodeEntities(m[1]));
-    const label = strip(m[2]);
-    for (const p of LINK_PATTERNS) {
-      const hit = href.match(p.re);
-      if (!hit) continue;
-      const url = p.canonical(hit);
-      const id = hit.slice(1).join("/");
-      const existing = seen.get(`${p.source}:${id}`);
-      // Plusieurs liens par offre (logo, bouton, titre) : on garde le libellé le plus informatif.
-      if (existing) {
-        if (label.length > existing.title.length && label.length < 150 && !/^(voir|postuler|candidater)/i.test(label)) existing.title = label;
+/** Lien Apec : l'identifiant de l'offre est encodé en base64 dans le paramètre « e » (p1=www.apec.fr&p2=180040416W…). */
+function apecTarget(href: string): string | null {
+  const e = href.match(/^https?:\/\/[^/]*diffusion\.apec\.fr\/[^#]*[?&]e=([\w-]+)/)?.[1];
+  const id = e && Buffer.from(e, "base64url").toString("latin1").match(/[?&]p2=(\d{6,}[A-Z])(?![A-Z0-9])/)?.[1];
+  return id ? `https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/${id}` : null;
+}
+
+interface Card {
+  source: string;
+  id: string;
+  url: string;
+  lines: string[];
+}
+
+const FOOTER = /^(voir (l.offre|toutes|plus|les offres)|gérer (mes|les) alertes|modifier l.alerte|cordialement|nouvelles offres d.emploi issues|à très vite|\d+ offres?$|offre n°)/i;
+
+/** Découpe l'e-mail en fiches : du premier lien d'une offre jusqu'au lien d'une autre offre, en lignes de texte. */
+function splitCards(html: string): Card[] {
+  const cards = new Map<string, Card>();
+  let current: Card | null = null;
+  const body = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "");
+  for (const m of body.matchAll(/<a\b[^>]*?\bhref=(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>|<[^>]+>|[^<]+/g)) {
+    const token = m[0];
+    if (token.startsWith("<")) {
+      const raw = m[1] ?? m[2] ?? m[3];
+      if (!raw || raw === "#") continue;
+      const decoded = decodeEntities(raw);
+      const href = apecTarget(decoded) ?? unwrapTracking(decoded);
+      const p = LINK_PATTERNS.map((x) => ({ x, hit: href.match(x.re) })).find((r) => r.hit);
+      if (!p?.hit) {
+        current = null; // lien hors offre : fin de la fiche
         continue;
       }
-      if (!label || label.length > 150) continue;
-      seen.set(`${p.source}:${id}`, baseJob(p.source, id, url, label));
+      const id = p.hit.slice(1).join("/");
+      const key = `${p.x.source}:${id}`;
+      current = cards.get(key) ?? { source: p.x.source, id, url: p.x.canonical(p.hit), lines: [] };
+      cards.set(key, current);
+      continue;
     }
+    const text = strip(token).replace(/[\u034f\u00ad\u200b-\u200f\ufeff]/g, "").trim();
+    if (!text || !current) continue;
+    if (FOOTER.test(text)) {
+      // « Voir l'offre » peut précéder le titre ou suivre la fiche : dans les deux cas ce n'est pas une donnée.
+      if (current.lines.length) current = null;
+      continue;
+    }
+    if (current.lines.length < 30) current.lines.push(text);
   }
-  return [...seen.values()].filter((j) => j.title.length >= 4 && !/^(voir|postuler|candidater|découvrir)/i.test(j.title));
+  return [...cards.values()];
+}
+
+const CONTRACT = /^(cdi|cdd|stage|alternance|freelance|franchise|ind[ée]pendant|mission d.int[ée]rim|int[ée]rim|contrat|profession lib[ée]rale|saisonnier)\b/i;
+
+/** Lieu en fin de ligne : « Rouen - 76 » (Apec, HelloWork) ou « 76 - Rouen » (France Travail). */
+function deptPlace(line: string): { city: string; dept: string } | null {
+  const a = line.match(/^(.{2,60}?)\s+-\s+(\d{2,3}|2A|2B)$/);
+  if (a) return { city: a[1].trim(), dept: a[2] };
+  const b = line.match(/^(\d{2,3}|2A|2B)\s+-\s+(.{2,60})$/);
+  return b ? { city: b[2].trim(), dept: b[1] } : null;
+}
+
+/** Lieu LinkedIn : « Rouen, Normandie, France (Hybride) », « Rouen et périphérie », « France (À distance) ». */
+function linkedinPlace(raw: string): { city: string | null; remote: string | null } {
+  const mode = raw.match(/\(([^)]*)\)\s*$/)?.[1] ?? "";
+  const remote = /distance|remote/i.test(mode) ? "Télétravail total" : /hybrid/i.test(mode) ? "Télétravail hybride" : /site/i.test(mode) ? "Présentiel" : null;
+  const city = raw.replace(/\s*\([^)]*\)\s*$/, "").split(",")[0].replace(/\s+et p[ée]riph[ée]rie$/i, "").trim();
+  return { city: /^(france|)$/i.test(city) ? null : city, remote };
+}
+
+/** Lit les fiches d'offres d'un e-mail : titre, puis entreprise, lieu, contrat et salaire quand ils sont affichés. */
+export function parseByLinks(mail: AlertEmail): RawJob[] {
+  const jobs: RawJob[] = [];
+  for (const card of splitCards(mail.html ?? "")) {
+    const [title, ...rest] = card.lines;
+    if (!title || title.length < 4 || title.length > 200 || /^(voir|postuler|candidater|découvrir)/i.test(title)) continue;
+    const job = baseJob(card.source, card.id, card.url, title);
+    if (card.source === "linkedin") {
+      const at = rest[0]?.lastIndexOf(" · ") ?? -1;
+      if (at > 0) {
+        job.company = rest[0].slice(0, at).trim();
+        const place = linkedinPlace(rest[0].slice(at + 3));
+        job.city = place.city;
+        job.remoteRaw = place.remote;
+      }
+    } else {
+      const placeAt = rest.findIndex((l) => deptPlace(l));
+      const place = placeAt >= 0 ? deptPlace(rest[placeAt]) : null;
+      // « 76 - Seine-Maritime » : seul le département est connu.
+      job.city = place && !/^(seine-maritime|eure|calvados|orne|manche)$/i.test(place.city) ? place.city : null;
+      job.postalCode = place?.dept ?? null;
+      const contract = rest.find((l) => CONTRACT.test(l));
+      job.contractRaw = contract?.replace(/\s*•\s*$/, "") ?? null;
+      const company = rest[0];
+      if (company && company !== contract && placeAt !== 0 && !/€/.test(company)) job.company = company.replace(/\s*-\s*$/, "").trim() || null;
+      const missions = rest.findIndex((l) => /^vos missions/i.test(l));
+      if (missions >= 0) job.description = rest.slice(missions).join(" ").replace(/^vos missions\s*/i, "") || null;
+    }
+    job.salaryRaw = rest.find((l) => /\d.*€/.test(l) && l.length < 80) ?? null;
+    job.extra = { fromEmail: true, departement: job.postalCode };
+    jobs.push(job);
+  }
+  return jobs;
+}
+
+/** Suggestion Indeed (match.indeed.com) : une seule offre par e-mail, « Entreprise · 76000 Rouen » sous le titre. */
+export function parseIndeedMatch(mail: AlertEmail): RawJob[] {
+  const body = (mail.html ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "");
+  for (const a of body.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const title = strip(a[2]);
+    if (title.length < 4 || !/indeed\.com/.test(a[1])) continue;
+    const lines = body.slice(a.index + a[0].length).split(/<[^>]+>/).map(strip).filter(Boolean).slice(0, 60);
+    const at = lines[0]?.lastIndexOf(" · ") ?? -1;
+    if (at <= 0) return []; // le premier lien avec texte doit être l'offre
+    const placeRaw = lines[0].slice(at + 3).trim();
+    const zip = placeRaw.match(/^(\d{5})\s+(.+)$/);
+    const place = zip ? { city: zip[2], dept: zip[1] } : splitPlace(placeRaw);
+    const company = lines[0].slice(0, at).trim();
+    const remoteOnly = /^télétravail$/i.test(placeRaw);
+    const job = baseJob("indeed", `mail-${hash(`${title}|${company}|${place.city}`)}`, decodeEntities(a[1]), title);
+    job.company = company;
+    job.city = remoteOnly ? null : place.city;
+    job.postalCode = place.dept;
+    job.salaryRaw = lines.slice(1, 4).find((l) => /\d.*€/.test(l)) ?? null;
+    const details = lines.slice(1);
+    job.contractRaw = details.find((l) => CONTRACT.test(l) && l.length < 40) ?? null;
+    job.remoteRaw = remoteOnly ? "Télétravail total" : (details.find((l) => /^(en présentiel|télétravail|hybride|travail hybride)/i.test(l) && l.length < 40) ?? null);
+    const start = details.findIndex((l) => /^aperçu de la description/i.test(l));
+    const end = details.findIndex((l) => /^afficher la description/i.test(l));
+    if (start >= 0) job.description = details.slice(start + 1, end > start ? end : start + 2).join(" ") || null;
+    job.extra = { fromEmail: true, departement: place.dept };
+    return [job];
+  }
+  return [];
 }
 
 /** Choisit le lecteur selon l'expéditeur. Retourne null si l'e-mail n'est pas une alerte reconnue. */
-export function parseAlertEmail(mail: AlertEmail): ParsedAlert | null {
+export function parseAlertEmail(received: AlertEmail): ParsedAlert | null {
+  const mail = unforward(received);
   if (!isAlertSender(mail.from)) return null;
   if (/jobalert\.indeed\.com/i.test(mail.from)) return { parser: "indeed", jobs: parseIndeed(mail) };
+  if (/match\.indeed\.com/i.test(mail.from)) return { parser: "indeed-suggestion", jobs: parseIndeedMatch(mail) };
   return { parser: "liens", jobs: parseByLinks(mail) };
 }
 

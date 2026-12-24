@@ -22,7 +22,7 @@ Application personnelle de recherche d'emploi : collecte quotidienne d'offres r�
 | Profil modifiable dans l'application (validé avant enregistrement) | Fonctionne, testé |
 | Rédaction par l'IA (Claude) | Code prêt, testé sur réponses simulées ; **pas encore testé en réel** (clé à fournir) |
 | Synchro quotidienne à 7 h 30 (GitHub Actions, heure d'été/hiver gérée), lancement manuel | Code prêt ; **à activer** avec les secrets GitHub (voir « Mise en service ») |
-| E-mails d'alerte (Indeed, LinkedIn, WTTJ, France Travail, Apec, HelloWork) : lecture puis corbeille | Lecteur Indeed testé sur un vrai e-mail ; connexion Gmail **non testée en réel** (mot de passe d'application à fournir) |
+| E-mails d'alerte : lecture puis corbeille | Fonctionne en réel (Gmail). Lecteurs Indeed, LinkedIn, France Travail, Apec et HelloWork testés sur de vrais e-mails ; Welcome to the Jungle : aucun e-mail reçu, non testé |
 | Résumé quotidien par e-mail (offres ≥ 85, jamais deux fois) et alerte en cas d'échec | Testé avec un envoi simulé ; envoi réel non testé |
 | Spontanées, Stats | Phases 3 et 5 |
 
@@ -71,6 +71,7 @@ pnpm dev                          # http://localhost:3200
    ce dépôt seulement, permission *Actions : lecture et écriture*) et `GITHUB_REPOSITORY` (`yassinefawzi-lgtm/jobradar`).
 
 Les e-mails d'alerte ne sont mis à la corbeille qu'après l'enregistrement réussi de toutes leurs offres ;
+les copies « TR : » réexpédiées par `ALERT_FORWARDERS` (Hotmail par défaut) sont lues comme l'original ;
 un e-mail non reconnu reste dans la boîte et est signalé dans la page Synchro. Seuls les expéditeurs listés dans
 `src/lib/sources/email/parsers.ts` sont lus.
 

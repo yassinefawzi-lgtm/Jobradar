@@ -1,6 +1,6 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
-import { ALERT_SENDERS, type AlertEmail } from "./parsers";
+import { ALERT_SENDERS, type AlertEmail, forwarders } from "./parsers";
 
 /** Boîte aux lettres lue par le connecteur (interface injectable pour les tests). */
 export interface Mailbox {
@@ -24,10 +24,11 @@ export async function openGmail(env: Record<string, string | undefined> = proces
   const lock = await client.getMailboxLock("INBOX");
   return {
     async fetchAlerts(sinceDays) {
-      const query = `{${ALERT_SENDERS.map((s) => `from:${s}`).join(" ")}} newer_than:${Math.max(1, sinceDays)}d`;
+      const senders = [...ALERT_SENDERS.map((s) => `from:${s}`), ...forwarders(env).map((f) => `(from:${f} subject:TR)`)];
+      const query = `{${senders.join(" ")}} newer_than:${Math.max(1, sinceDays)}d`;
       const uids = (await client.search({ gmraw: query }, { uid: true })) || [];
       const out: (AlertEmail & { uid: number })[] = [];
-      for (const uid of uids.slice(-200)) {
+      for (const uid of uids.slice(-400)) {
         const msg = await client.fetchOne(String(uid), { source: true, uid: true }, { uid: true });
         if (!msg || !msg.source) continue;
         const parsed = await simpleParser(msg.source);

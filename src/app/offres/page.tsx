@@ -35,7 +35,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
         <Select name="family" value={f.family} label="Famille" options={[["", "Famille : toutes"], ...Object.entries(FAMILIES).map(([k, v]) => [k, `${k} · ${v}`] as [string, string])]} />
         <Select name="days" value={f.days?.toString()} label="Publication" options={[["", "Publiée : toutes"], ["1", "Dernières 24 h"], ["3", "3 derniers jours"], ["7", "7 derniers jours"], ["30", "30 derniers jours"]]} />
         <Select name="minSalary" value={f.minSalary?.toString()} label="Salaire" options={[["", "Salaire : tous"], ["31000", "≥ 31 k€ brut/an"], ["35000", "≥ 35 k€ brut/an"], ["40000", "≥ 40 k€ brut/an"]]} />
-        <Select name="source" value={f.source} label="Source" options={[["", "Source : toutes"], ["hellowork", "HelloWork"], ["francetravail", "France Travail"], ["adzuna", "Adzuna"]]} />
+        <Select name="source" value={f.source} label="Source" options={[["", "Source : toutes"], ["hellowork", "HelloWork"], ["indeed", "Indeed"], ["linkedin", "LinkedIn"], ["apec", "Apec"], ["francetravail", "France Travail"], ["wttj", "Welcome to the Jungle"], ["adzuna", "Adzuna"]]} />
         <Select name="status" value={f.status} label="Statut" options={[["", "Statut : tous (hors ignorées)"], ...STATUSES.map((s) => [s, STATUS_LABELS[s]] as [string, string])]} />
         <input name="skill" defaultValue={f.skill} placeholder="Compétence (ex. CRM)" className="field" aria-label="Compétence" />
         <div className="col-span-2 flex gap-2 sm:col-span-4">

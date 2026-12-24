@@ -52,6 +52,11 @@ export const SOURCE_LABELS: Record<string, string> = {
   hellowork: "HelloWork",
   adzuna: "Adzuna",
   francetravail: "France Travail",
+  indeed: "Indeed",
+  linkedin: "LinkedIn",
+  apec: "Apec",
+  wttj: "Welcome to the Jungle",
+  email: "E-mails d'alerte",
 };
 
 export function contractLabel(contract: string, months: number | null): string {

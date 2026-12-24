@@ -128,6 +128,17 @@ describe("base de données", { skip: !url && "TEST_DATABASE_URL non défini" }, 
     assert.ok(d.counts.new_today >= 1);
     assert.ok(d.top.length >= 1);
   });
+
+  it("offre enregistrée avec le titre seul : complétée par un e-mail mieux lu, sans écraser l'existant", async () => {
+    const seul = { source: "linkedin", sourceJobId: "42", url: "https://www.linkedin.com/jobs/view/42", title: "Growth Marketer fictif", salaryStructured: null, description: null, descriptionPartial: true, publishedAt: null };
+    const a = await save(sql, raw({ ...seul, company: null, city: null, postalCode: null, lat: null, lon: null, contractRaw: null }));
+    const b = await save(sql, raw({ ...seul, company: "Fictive Growth", contractRaw: "CDI" }));
+    assert.equal(b.jobId, a.jobId);
+    await save(sql, raw({ ...seul, company: "Autre", city: "Caen", contractRaw: "CDD" }));
+    const [r] = await sql`select company, city, contract, zone, fingerprint from jobs where id = ${a.jobId}`;
+    assert.deepEqual([r.company, r.city, r.contract, r.zone], ["Fictive Growth", "Rouen", "CDI", "rouen"]);
+    assert.ok(!r.fingerprint.startsWith("?|"));
+  });
 });
 
 describe("candidatures (phase 2)", { skip: !url && "TEST_DATABASE_URL non défini" }, () => {

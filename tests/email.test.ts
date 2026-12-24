@@ -5,7 +5,7 @@ import { geocodeCity } from "../src/lib/geo/geocode";
 import { normalizeJob } from "../src/lib/normalize/job";
 import { emailConnector } from "../src/lib/sources/email/connector";
 import type { Mailbox } from "../src/lib/sources/email/mailbox";
-import { isAlertSender, parseAlertEmail, parseByLinks, parseIndeed, relativeToDate, unwrapTracking } from "../src/lib/sources/email/parsers";
+import { isAlertSender, parseAlertEmail, parseByLinks, parseIndeed, relativeToDate, unforward, unwrapTracking } from "../src/lib/sources/email/parsers";
 import { PoliteHttp } from "../src/lib/sources/http";
 import { dispatchConfigured, dispatchSync } from "../src/lib/sync/dispatch";
 import { renderDigest } from "../src/lib/notify/digest";
@@ -66,6 +66,65 @@ describe("e-mails d'alerte : Indeed, alerte quotidienne (e-mail réel anonymisé
   });
   it("aucun extrait ne reprend le pied de page du mail", () => {
     assert.ok(jobs.every((j) => !/ne partagez pas/i.test(j.description ?? "")));
+  });
+});
+
+describe("e-mails d'alerte : Apec, LinkedIn, France Travail, suggestion Indeed (e-mails réels anonymisés, décembre 2026)", () => {
+  const fixture = (n: string) => readFileSync(new URL(`./fixtures/${n}.html`, import.meta.url), "utf8");
+  const read = (from: string, file: string) => parseAlertEmail(mail({ from, html: fixture(file) }))!.jobs;
+
+  it("Apec : identifiant décodé depuis le lien, entreprise, lieu et contrat", () => {
+    const jobs = read("offres@diffusion.apec.fr", "apec-alert");
+    assert.equal(jobs.length, 10);
+    const j = jobs.find((x) => x.sourceJobId === "180040416W")!;
+    assert.deepEqual(
+      [j.source, j.title, j.company, j.city, j.postalCode, j.contractRaw],
+      ["apec", "RESPONSABLE ADMINISTRATION DES VENTES F/H", "Randstad Professional", "Gonfreville-l'Orcher", "76", "Mission d'intérim"],
+    );
+    assert.equal(j.url, "https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/180040416W");
+    assert.ok(jobs.every((x) => x.company && x.city && x.contractRaw));
+  });
+  it("LinkedIn : « Entreprise · Lieu (mode) » sous le titre", () => {
+    const jobs = read("jobalerts-noreply@linkedin.com", "linkedin-alert");
+    assert.equal(jobs.length, 5);
+    assert.deepEqual([jobs[0].sourceJobId, jobs[0].company, jobs[0].city], ["4503101681", "Cooperl", "Hérouville-Saint-Clair"]);
+    assert.equal(jobs.find((x) => x.company === "Dune")!.remoteRaw, "Télétravail total");
+    assert.equal(jobs.find((x) => x.company === "Pyroalliance")!.remoteRaw, "Présentiel");
+  });
+  it("France Travail : « 76 - Rouen », contrat et extrait ; courriers administratifs jamais lus", () => {
+    const jobs = read("nepasrepondre@offre.francetravail.fr", "francetravail-alert");
+    assert.equal(jobs.length, 3);
+    assert.deepEqual([jobs[0].company, jobs[0].city, jobs[0].postalCode, jobs[0].contractRaw], ["Bras Droit des Dirigeants", "Rouen", "76", "Franchise"]);
+    assert.match(jobs[0].description!, /^Selon vos expertises/);
+    assert.equal(parseAlertEmail(mail({ from: "nepasrepondre@message.francetravail.fr" })), null);
+  });
+  it("suggestion Indeed (match.indeed.com)", () => {
+    const [j, ...others] = read("donotreply@match.indeed.com", "indeed-match");
+    assert.equal(others.length, 0);
+    assert.deepEqual([j.company, j.city, j.postalCode, j.contractRaw, j.salaryRaw], ["Repar'stores", "Montpellier", "34070", "CDI", "À partir de 30 000 € par an"]);
+    assert.match(j.description!, /Génération de leads/);
+  });
+  it("aucune date de publication inventée quand l'e-mail n'en donne pas", () => {
+    assert.ok(read("offres@diffusion.apec.fr", "apec-alert").every((j) => j.publishedAt === null));
+  });
+  it("alerte réexpédiée par ma boîte Outlook : mêmes offres que l'original", () => {
+    const tr = mail({ from: "yassinefawzi@hotmail.fr", subject: "TR : 10 offres Apec du 23/12/2026", html: fixture("apec-alert-tr") });
+    assert.equal(unforward(tr).from, "offres@diffusion.apec.fr");
+    const id = (x: { sourceJobId: string; title: string; city: string | null }) => [x.sourceJobId, x.title, x.city];
+    assert.deepEqual(parseAlertEmail(tr)!.jobs.map(id), read("offres@diffusion.apec.fr", "apec-alert").map(id));
+  });
+  it("réexpédition : autre expéditeur ou e-mail personnel ignorés", () => {
+    const html = fixture("apec-alert-tr");
+    assert.equal(parseAlertEmail(mail({ from: "inconnu@exemple.fr", subject: "TR : offres", html })), null);
+    assert.equal(parseAlertEmail(mail({ from: "yassinefawzi@hotmail.fr", subject: "Bonjour", html })), null);
+    const perso = "<div>De : Banque &lt;contact@banque.exemple&gt; Envoyé : lundi</div>";
+    assert.equal(parseAlertEmail(mail({ from: "yassinefawzi@hotmail.fr", subject: "TR : relevé", html: perso })), null);
+  });
+  it("HelloWork : fiche avec entreprise, lieu et contrat (e-mail fictif, attributs sans guillemets)", () => {
+    const b64 = Buffer.from("moi@exemple.fr https://www.hellowork.com/fr-fr/emplois/12345678.html").toString("base64url");
+    const html = `<a class=x href="https://emails.hellowork.com/clic/a/1/b/${b64}">Chargé CRM H/F</a><td>Fictive</td><a href=#>Mont-Saint-Aignan - 76</a><a href=#>CDI</a><a href="https://emails.hellowork.com/clic/a/2/b/${b64}">Voir l’offre</a>`;
+    const [j] = parseAlertEmail(mail({ from: "notification@emails.hellowork.com", html }))!.jobs;
+    assert.deepEqual([j.sourceJobId, j.title, j.company, j.city, j.postalCode, j.contractRaw], ["12345678", "Chargé CRM H/F", "Fictive", "Mont-Saint-Aignan", "76", "CDI"]);
   });
 });
 
