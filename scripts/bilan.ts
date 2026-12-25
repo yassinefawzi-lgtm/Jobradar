@@ -30,6 +30,15 @@ async function main() {
         where score_details->>'excluded' is null and status <> 'ignoree')
       select s.source, count(*) filter (where rang <= 30)::int as top30, count(*) filter (where rang <= 200)::int as top200, count(*)::int as total
       from r join job_sources s on s.job_id = r.id group by 1 order by 4 desc`)]);
+  console.log("Expirées encore dans la liste, par source");
+  console.table([...(await sql`select s.source, j.availability, count(*)::int as n ${base} where j.score_details->>'excluded' is null and j.status <> 'ignoree' group by 1, 2 order by 1, 3 desc`)]);
+  console.log("Lieux non reconnus (e-mails)");
+  console.table([...(await sql`select s.source, j.city as ville, j.postal_code as cp, j.remote, count(*)::int as n, count(*) filter (where j.score_details->>'excluded' is null)::int as non_ecartees ${base}
+      where s.source <> 'hellowork' and j.zone = 'inconnue' group by 1, 2, 3, 4 order by 5 desc limit 30`)]);
+  console.log("Compétences reconnues quand la famille est lue dans l'intitulé");
+  console.table([...(await sql`select case when length(coalesce(j.description, '')) >= 800 then 'annonce complète' when j.description is null then 'sans description' else 'extrait' end as texte,
+      count(*)::int as n, percentile_cont(0.5) within group (order by jsonb_array_length(j.score_details->'ownedSkills')) as competences_mediane
+      from jobs j where j.score_details->>'excluded' is null and j.score_details->>'family' is not null group by 1`)]);
 }
 main()
   .catch((err) => {
