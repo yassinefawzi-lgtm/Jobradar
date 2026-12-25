@@ -14,6 +14,7 @@
     "db:local": "bash scripts/local-db.sh",
     "sync": "tsx scripts/sync.ts",
     "rescore": "tsx scripts/rescore.ts",
+    "bilan": "tsx scripts/bilan.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "engines": {

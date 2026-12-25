@@ -1,0 +1,23 @@
+name: Bilan
+# Lecture seule : répartition des offres par source, motifs d'écartement et scores.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bilan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm bilan
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
