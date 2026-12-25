@@ -27,7 +27,7 @@ async function main() {
       where s.source <> 'hellowork' and j.score_details->>'excluded' is null and j.availability <> 'expiree' order by j.score desc limit 45`)]);
   console.log("Rang dans la liste « Offres »");
   console.table([...(await sql`with r as (select id, row_number() over (order by score desc nulls last, coalesce(published_at, first_seen_at) desc) as rang from jobs
-        where score_details->>'excluded' is null and status <> 'ignoree')
+        where score_details->>'excluded' is null and status <> 'ignoree' and availability <> 'expiree')
       select s.source, count(*) filter (where rang <= 30)::int as top30, count(*) filter (where rang <= 200)::int as top200, count(*)::int as total
       from r join job_sources s on s.job_id = r.id group by 1 order by 4 desc`)]);
   console.log("Expirées encore dans la liste, par source");

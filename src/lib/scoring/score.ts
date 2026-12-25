@@ -163,7 +163,10 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
   } else {
     missionNotes.push("Aucune famille cible reconnue dans l'intitulé ni les missions");
   }
-  missionRatio += Math.min(0.55, ownedUnique.length * 0.09);
+  // Sans description (alertes e-mail), les compétences sont illisibles : contribution neutre signalée,
+  // égale à une compétence, la médiane observée sur les annonces complètes.
+  const skillsNeutral = !input.description && fam.titleHit && ownedUnique.length === 0;
+  missionRatio += Math.min(0.55, (skillsNeutral ? 1 : ownedUnique.length) * 0.09);
   if (ownedUnique.length) missionNotes.push(`Compétences possédées citées : ${ownedUnique.map((s) => s.label).join(", ")}`);
   if (missing.length) {
     missionRatio -= Math.min(0.2, missing.length * 0.05);
@@ -179,7 +182,7 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
     missionNotes.push(`Compétences de développement demandées (${techCount} mentions)`);
     obstacles.push("Profil technique (développement) attendu");
   }
-  if (!input.description) missionNotes.push("Description indisponible : analyse limitée à l'intitulé");
+  if (!input.description) missionNotes.push(`Description indisponible : analyse limitée à l'intitulé${skillsNeutral ? ", compétences en contribution neutre" : ""}`);
   const missions = round1(clamp(missionRatio, 0, 1) * w.missions);
   if (fam.family && ownedUnique.length >= 2) pros.push(`Missions alignées (${ownedUnique.slice(0, 3).map((s) => s.label).join(", ")})`);
 

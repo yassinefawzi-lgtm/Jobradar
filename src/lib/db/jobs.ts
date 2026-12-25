@@ -47,7 +47,7 @@ export const filtersSchema = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),
   minSalary: z.coerce.number().int().min(0).max(300000).optional(),
   skill: z.string().trim().max(60).optional(),
-  only: z.enum(["nouvelles", "non_lues", "favoris", "ecartees", "toutes"]).optional(),
+  only: z.enum(["nouvelles", "non_lues", "favoris", "ecartees", "toutes", "expirees"]).optional(),
   sort: z.enum(["score", "date", "salaire", "decouverte"]).optional(),
 });
 export type JobFilters = z.infer<typeof filtersSchema>;
@@ -72,9 +72,12 @@ export function parseFilters(params: Record<string, string | string[] | undefine
 const SOURCES_SUBQUERY = (sql: Sql) => sql`coalesce((select json_agg(json_build_object('source', s.source, 'url', s.url) order by s.first_seen_at)
   from job_sources s where s.job_id = j.id), '[]'::json) as sources`;
 
-export async function listJobs(sql: Sql, f: JobFilters, limit = 200): Promise<JobRow[]> {
+function jobConditions(sql: Sql, f: JobFilters) {
   const only = f.only ?? "toutes";
   const conds = [sql`true`];
+  // Offres expirées : masquées, sauf demande explicite ou filtre par statut (candidatures en cours).
+  if (only === "expirees") conds.push(sql`j.availability = 'expiree'`);
+  else if (!f.status) conds.push(sql`j.availability <> 'expiree'`);
   if (only !== "ecartees") conds.push(sql`(j.score_details->>'excluded') is null`);
   if (only === "ecartees") conds.push(sql`(j.score_details->>'excluded') is not null`);
   if (only === "nouvelles") conds.push(sql`j.first_seen_at > now() - interval '24 hours'`);
@@ -96,7 +99,17 @@ export async function listJobs(sql: Sql, f: JobFilters, limit = 200): Promise<Jo
     const like = `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     conds.push(sql`(j.title ilike ${like} or j.company ilike ${like} or j.city ilike ${like} or j.description ilike ${like})`);
   }
-  const where = conds.reduce((acc, c) => sql`${acc} and ${c}`);
+  return conds.reduce((acc, c) => sql`${acc} and ${c}`);
+}
+
+/** Nombre d'offres par source pour les filtres en cours (hors filtre source). */
+export async function countBySource(sql: Sql, f: JobFilters): Promise<{ source: string; n: number }[]> {
+  return sql<{ source: string; n: number }[]>`select s.source, count(distinct j.id)::int as n
+    from jobs j join job_sources s on s.job_id = j.id where ${jobConditions(sql, { ...f, source: undefined })} group by 1 order by 2 desc`;
+}
+
+export async function listJobs(sql: Sql, f: JobFilters, limit = 200): Promise<JobRow[]> {
+  const where = jobConditions(sql, f);
   const order =
     f.sort === "date"
       ? sql`coalesce(j.published_at, j.first_seen_at) desc`

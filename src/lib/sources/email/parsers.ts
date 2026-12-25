@@ -100,6 +100,21 @@ function splitPlace(place: string): { city: string | null; dept: string | null }
 }
 
 /**
+ * Lieu Indeed : « Télétravail » seul = poste 100 % à distance ; « Télétravail à Rouen (76) » = hybride rattaché à Rouen.
+ * Appliqué après le calcul de l'identifiant, qui doit rester stable.
+ */
+function applyIndeedPlace(job: RawJob, placeRaw: string): void {
+  const p = placeRaw.replace(/^-\s*/, "").trim();
+  if (/^télétravail$/i.test(p)) {
+    job.city = null;
+    job.remoteRaw = "Télétravail total";
+  } else if (/^(télétravail|travail)\b.*? à /i.test(p)) {
+    job.city = job.city?.replace(/^(télétravail|travail)\b.*? à (\d{5} )?/i, "") || null;
+    job.remoteRaw = "Télétravail hybride";
+  }
+}
+
+/**
  * Liens de suivi : beaucoup d'e-mails encapsulent l'URL réelle en base64 dans le chemin
  * (ex. HelloWork). On tente de la retrouver sans jamais ouvrir le lien.
  */
@@ -158,7 +173,7 @@ export function parseIndeedDaily(mail: AlertEmail): RawJob[] {
     job.company = company;
     job.city = place.city;
     job.postalCode = place.dept;
-    job.remoteRaw = /télétravail/i.test(placeRaw) ? placeRaw : null;
+    applyIndeedPlace(job, placeRaw);
     job.salaryRaw = salary;
     job.description = snippet;
     job.publishedAt = age ? relativeToDate(age, mail.date) : null;
@@ -182,7 +197,8 @@ export function parseIndeed(mail: AlertEmail): RawJob[] {
       return m ? strip(m[1]) : null;
     };
     const company = field("r-p");
-    const place = splitPlace(field("r-q") ?? "");
+    const placeRaw = field("r-q") ?? "";
+    const place = splitPlace(placeRaw);
     const salary = field("r-u");
     const snippet = field("r-n");
     const age = field("r-s");
@@ -191,6 +207,7 @@ export function parseIndeed(mail: AlertEmail): RawJob[] {
     job.company = company;
     job.city = place.city;
     job.postalCode = place.dept; // département seul : le géocodage s'en sert pour lever les homonymies
+    applyIndeedPlace(job, placeRaw);
     job.salaryRaw = salary && /€/.test(salary) ? salary : null;
     job.description = snippet;
     job.publishedAt = age ? relativeToDate(age, mail.date) : null;

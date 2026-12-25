@@ -64,6 +64,15 @@ describe("e-mails d'alerte : Indeed, alerte quotidienne (e-mail réel anonymisé
     const orisha = jobs.find((j) => j.company === "Orisha")!;
     assert.match(orisha.sourceJobId, /^mail-[0-9a-f]{16}$/);
   });
+  it("lieu « Télétravail » seul = 100 % à distance ; « Télétravail à Rouen » = hybride à Rouen ; identifiant inchangé", () => {
+    const one = (place: string) =>
+      parseIndeed(mail({ html: `<h2><a class="strong-text-link" href="https://x.indeed.com/a">Growth Marketer fictif</a></h2><p>Fictive</p><p>${place}</p><p>il y a 1 jour</p>` }))[0];
+    const full = one("Télétravail");
+    assert.deepEqual([full.city, normalizeJob(full, { rouenRadiusKm: 30, caenRadiusKm: 25 }).zone], [null, "teletravail"]);
+    const hybrid = one("Télétravail à Rouen (76)");
+    assert.deepEqual([hybrid.city, hybrid.postalCode, normalizeJob(hybrid, { rouenRadiusKm: 30, caenRadiusKm: 25 }).remote], ["Rouen", "76", "hybride"]);
+    assert.notEqual(full.sourceJobId, hybrid.sourceJobId);
+  });
   it("aucun extrait ne reprend le pied de page du mail", () => {
     assert.ok(jobs.every((j) => !/ne partagez pas/i.test(j.description ?? "")));
   });

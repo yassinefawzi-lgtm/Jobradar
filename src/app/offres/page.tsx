@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, JobCard } from "@/components/ui";
 import { db } from "@/lib/db/client";
-import { listJobs, parseFilters } from "@/lib/db/jobs";
+import { countBySource, listJobs, parseFilters } from "@/lib/db/jobs";
 import { FAMILIES } from "@/lib/scoring/preferences";
+import { SOURCE_LABELS } from "@/lib/format";
 import { STATUS_LABELS, STATUSES } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Offres" };
@@ -12,7 +13,11 @@ export const dynamic = "force-dynamic";
 export default async function OffersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const f = parseFilters(params);
-  const jobs = await listJobs(db(), f);
+  const [jobs, sources] = await Promise.all([listJobs(db(), f), countBySource(db(), f)]);
+  const sourceHref = (source?: string) => {
+    const q = new URLSearchParams(Object.entries({ ...f, source: source ?? "" }).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)])).toString();
+    return q ? `/offres?${q}` : "/offres";
+  };
   const exportQuery = new URLSearchParams(Object.entries(f).map(([k, v]) => [k, String(v)])).toString();
 
   return (
@@ -26,7 +31,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
 
       <form method="get" className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-4" aria-label="Filtres">
         <input name="q" defaultValue={f.q} placeholder="Recherche (titre, entreprise, mot-clé)" className="field col-span-2" />
-        <Select name="only" value={f.only} label="Afficher" options={[["toutes", "Toutes (hors écartées)"], ["nouvelles", "Nouvelles (24 h)"], ["non_lues", "Non lues"], ["favoris", "Favoris"], ["ecartees", "Écartées"]]} />
+        <Select name="only" value={f.only} label="Afficher" options={[["toutes", "Toutes (hors écartées)"], ["nouvelles", "Nouvelles (24 h)"], ["non_lues", "Non lues"], ["favoris", "Favoris"], ["ecartees", "Écartées"], ["expirees", "Expirées"]]} />
         <Select name="sort" value={f.sort} label="Trier par" options={[["score", "Score"], ["date", "Date de publication"], ["salaire", "Salaire publié"], ["decouverte", "Date de découverte"]]} />
         <Select name="minScore" value={f.minScore?.toString()} label="Score minimum" options={[["", "Score : tous"], ["55", "≥ 55"], ["70", "≥ 70"], ["85", "≥ 85"]]} />
         <Select name="contract" value={f.contract} label="Contrat" options={[["", "Contrat : tous"], ["CDI", "CDI"], ["CDD", "CDD"], ["AUTRE", "Autre / non précisé"]]} />
@@ -46,7 +51,18 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
         </div>
       </form>
 
-      <p className="text-sm text-muted">{jobs.length} offre(s)</p>
+      <nav aria-label="Offres par source" className="flex flex-wrap gap-2 text-sm">
+        <Link href={sourceHref()} className={f.source ? "btn" : "btn btn-primary"} aria-current={f.source ? undefined : "true"}>
+          Toutes
+        </Link>
+        {sources.map((s) => (
+          <Link key={s.source} href={sourceHref(s.source)} className={f.source === s.source ? "btn btn-primary" : "btn"} aria-current={f.source === s.source ? "true" : undefined}>
+            {SOURCE_LABELS[s.source] ?? s.source} ({s.n})
+          </Link>
+        ))}
+      </nav>
+
+      <p className="text-sm text-muted">{jobs.length === 200 ? "200 premières offres affichées" : `${jobs.length} offre(s)`}</p>
       <div className="space-y-3">
         {jobs.length ? jobs.map((job) => <JobCard key={job.id} job={job} />) : <EmptyState title="Aucune offre ne correspond à ces filtres." />}
       </div>

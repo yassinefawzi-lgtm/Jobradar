@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import postgres from "postgres";
 import { readFile, readdir } from "node:fs/promises";
-import { applyMutation, dashboard, getJob, listJobs } from "../src/lib/db/jobs";
+import { applyMutation, dashboard, getJob, listJobs, countBySource } from "../src/lib/db/jobs";
 import { type AiCaller, board, dueFollowUps, followUp, getApplication, markApplied, prepareApplication, savePackEdits } from "../src/lib/apply/service";
 import { loadDedupeIndex, refreshAvailability, upsertJob } from "../src/lib/db/repo";
 import { findDuplicate } from "../src/lib/dedupe/dedupe";
@@ -123,6 +123,13 @@ describe("base de données", { skip: !url && "TEST_DATABASE_URL non défini" }, 
     assert.equal((await getJob(sql, r.jobId))!.availability, "expiree");
   });
 
+  it("liste : offres expirées masquées par défaut, visibles sur demande ; compteurs par source cohérents", async () => {
+    const visibles = await listJobs(sql, {});
+    assert.ok(visibles.every((j) => j.availability !== "expiree"));
+    const expirees = await listJobs(sql, { only: "expirees" });
+    assert.ok(expirees.length > 0);
+    for (const { source, n } of await countBySource(sql, {})) assert.equal((await listJobs(sql, { source })).length, n);
+  });
   it("tableau de bord", async () => {
     const d = await dashboard(sql);
     assert.ok(d.counts.new_today >= 1);
