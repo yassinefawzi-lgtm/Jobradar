@@ -29,6 +29,13 @@ async function main() {
   console.log("Motifs d'écartement");
   console.table([...(await sql`select s.source, j.score_details->>'excluded' as motif, count(*)::int as n ${base}
       where j.score_details->>'excluded' is not null group by 1, 2 having count(*) >= 3 order by 1, 3 desc`)]);
+  console.log("Par zone (offres non expirées)");
+  console.table([...(await sql`select j.zone, count(*)::int as total, count(*) filter (where j.score_details->>'excluded' is null)::int as visibles,
+      count(*) filter (where j.score_details->>'excluded' is null and j.score >= 70)::int as score_70,
+      count(*) filter (where j.score_details->>'excluded' like '%jours sur place%')::int as trop_de_presence,
+      count(*) filter (where j.score_details->>'excluded' like '%: 3 jours sur place%')::int as dont_3_jours,
+      count(*) filter (where j.first_seen_at > now() - interval '24 hours')::int as nouvelles_24h
+      from jobs j where j.availability <> 'expiree' and j.contract <> 'FREELANCE' group by 1 order by 2 desc`)]);
   console.log("Meilleures offres reçues par e-mail (hors HelloWork)");
   console.table([...(await sql`select s.source, j.score, left(j.title, 60) as titre, left(j.company, 25) as entreprise, j.city as ville, j.zone, length(coalesce(j.description, '')) as descr ${base}
       where s.source <> 'hellowork' and j.score_details->>'excluded' is null and j.availability <> 'expiree' order by j.score desc limit 45`)]);
