@@ -1,5 +1,6 @@
 import type { Contract, NormalizedJob, RawJob, Remote, Zone } from "../types";
 import { distanceKm, type GeoPoint } from "../geo/distance";
+import { onsiteDays } from "./onsite";
 import { normalizeSalary } from "./salary";
 import { cleanTitle, fold, htmlToText } from "./text";
 
@@ -27,8 +28,12 @@ export function detectRemote(...texts: (string | null | undefined)[]): Remote {
   if (!f) return "inconnu";
   if (/\b(100 ?%? ?(en )?teletravail|full ?remote|teletravail (total|complet|integral)|entierement a distance|remote first)\b/.test(f)) return "total";
   if (/\b(teletravail (partiel|possible|occasionnel|frequent|regulier|hybride)|hybride|\d (jours?|j) (de )?teletravail|teletravail \d|remote partiel)\b/.test(f)) return "hybride";
-  if (/\b(pas de teletravail|teletravail non|sans teletravail|100 ?%? ?sur site|presentiel)\b/.test(f)) return "aucun";
+  if (/\b(pas de teletravail|teletravail non|sans teletravail|100 ?%? ?(sur site|(en )?presentiel))\b/.test(f)) return "aucun";
   if (/\bteletravail\b/.test(f)) return "hybride";
+  const onsite = onsiteDays(...texts);
+  if (onsite !== null && onsite > 0 && onsite < 5) return "hybride"; // « 3 jours sur site »
+  // Une « formation en présentiel » ne dit rien du poste : seule l'étiquette de la source ou une mention explicite compte.
+  if (/^(en )?presentiel\b|\b(poste|travail|emploi) (\w+ )?en presentiel\b|\bpresentiel (uniquement|complet|obligatoire)\b/.test(f)) return "aucun";
   return "inconnu";
 }
 
@@ -60,14 +65,16 @@ export function fingerprint(title: string, company: string | null, city: string 
   return [normalizeCompany(company) || "?", fold(cleanTitle(title)), fold(city) || "?"].join("|");
 }
 
-export const CENTERS: Record<"rouen" | "caen", GeoPoint> = {
+export const CENTERS: Record<"rouen" | "caen" | "paris", GeoPoint> = {
   rouen: { lat: 49.4431, lon: 1.0993 },
   caen: { lat: 49.1829, lon: -0.3707 },
+  paris: { lat: 48.8566, lon: 2.3522 },
 };
 
 export interface ZoneSettings {
   rouenRadiusKm: number;
   caenRadiusKm: number;
+  parisRadiusKm?: number;
 }
 
 export function computeZone(
@@ -81,6 +88,8 @@ export function computeZone(
     if (dRouen <= settings.rouenRadiusKm) return { zone: "rouen", distanceKm: dRouen };
     if (dCaen <= settings.caenRadiusKm) return { zone: "caen", distanceKm: dCaen };
     if (remote === "total") return { zone: "teletravail", distanceKm: dRouen };
+    const dParis = distanceKm(point, CENTERS.paris);
+    if (dParis <= (settings.parisRadiusKm ?? 25)) return { zone: "paris", distanceKm: dParis };
     return { zone: "autre", distanceKm: dRouen };
   }
   if (remote === "total") return { zone: "teletravail", distanceKm: null };

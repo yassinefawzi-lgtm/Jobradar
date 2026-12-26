@@ -36,6 +36,9 @@ médicales réglementées, postes de direction (« directeur », « head of ») 
 - **Zone principale** : Rouen et agglomération (Mont-Saint-Aignan, Bois-Guillaume, Isneauville,
   Sotteville-lès-Rouen, Petit-Quevilly, Grand-Quevilly, Saint-Étienne-du-Rouvray…), rayon initial 30 km.
   Je suis véhiculé : distance calculée en voiture.
+- **Règle de présence (26/12/2026)** : à Caen et à Paris (25 km autour du centre), 2 jours sur place par semaine
+  maximum. Paris : télétravail partiel annoncé obligatoire. Caen : écartée si l'annonce dit « sur place » ou plus de
+  2 jours. Nombre de jours non précisé : offre gardée, moins bien notée, « à vérifier ».
 - **Zone secondaire** : Caen et périphérie ; 100 % télétravail depuis la France ; hybride ailleurs si les
   déplacements sont raisonnables (paramètre : jours sur site par semaine × distance).
 - **Contrats** : CDI prioritaire ; CDD accepté, de préférence 6 mois et plus. Exclus par défaut :
@@ -203,8 +206,8 @@ commentaires, prochaine action et date.
 
 ## 11. Automatisation, architecture, sécurité
 
-- Synchro quotidienne à 7 h 30 Europe/Paris via GitHub Actions (le cron GitHub est en UTC : gérer heure
-  d'été et d'hiver), exécution manuelle sécurisée, script CLI, historique des synchros (nouvelles offres,
+- Synchro trois fois par jour via GitHub Actions (cron en UTC, souvent très en retard : horaires choisis pour
+  qu'une collecte soit finie le matin), exécution manuelle sécurisée, script CLI, historique des synchros (nouvelles offres,
   mises à jour, erreurs), alerte en cas d'échec. La collecte fonctionne sans l'interface.
 - Notification optionnelle (e-mail) seulement s'il y a au moins une nouvelle offre ≥ 85 ; jamais deux
   fois la même offre sauf changement substantiel. Sans prestataire configuré, l'app fonctionne.

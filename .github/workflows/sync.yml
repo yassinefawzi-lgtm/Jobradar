@@ -1,12 +1,13 @@
 name: Synchro
 
-# Collecte quotidienne vers 7 h 30, heure de Paris. Le cron GitHub est en UTC :
-# deux déclenchements (5 h 30 et 6 h 30 UTC) et une garde qui ne garde que celui
-# qui correspond à 7 h 30 à Paris selon l'heure d'été ou d'hiver.
+# Trois collectes par jour. GitHub retarde ses tâches planifiées, jusqu'à 7 h 40 (constaté en décembre) :
+# les horaires sont choisis pour qu'une collecte soit finie le matin, à l'heure ou très en retard.
+# Une collecte répétée ne recharge que les nouvelles offres, et le résumé n'envoie jamais deux fois la même.
 on:
   schedule:
-    - cron: "30 5 * * *" # heure d'été (UTC+2)
-    - cron: "30 6 * * *" # heure d'hiver (UTC+1)
+    - cron: "17 22 * * *" # à l'heure : fin de soirée ; avec 7 h de retard : 6 h 17 à Paris
+    - cron: "17 3 * * *" # à l'heure : 4 h 17 ; avec 7 h de retard : 11 h 17
+    - cron: "17 11 * * *" # à l'heure : 12 h 17 ; avec 7 h de retard : 19 h 17
   workflow_dispatch:
     inputs:
       days:
@@ -29,24 +30,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Garde heure de Paris
+      - name: Garde configuration
         id: gate
         env:
-          SCHEDULE: ${{ github.event.schedule }}
           HAS_DB: ${{ secrets.DATABASE_URL != '' }}
         run: |
           if [ "$HAS_DB" != "true" ]; then
             echo "::notice::Secret DATABASE_URL absent : synchro non configurée, passage ignoré (voir README, Mise en service)."
             echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          OFFSET=$(TZ=Europe/Paris date +%z)
-          if { [ "$OFFSET" = "+0200" ] && [ "$SCHEDULE" = "30 5 * * *" ]; } || { [ "$OFFSET" = "+0100" ] && [ "$SCHEDULE" = "30 6 * * *" ]; }; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Déclenchement ignoré (décalage Paris $OFFSET, cron $SCHEDULE)"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
       - if: steps.gate.outputs.run == 'true'
         uses: actions/checkout@v4
       - if: steps.gate.outputs.run == 'true'

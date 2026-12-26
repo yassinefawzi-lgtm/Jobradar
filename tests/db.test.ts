@@ -191,6 +191,19 @@ describe("base de données", { skip: !url && "TEST_DATABASE_URL non défini" }, 
     assert.deepEqual([r.company, r.city, r.contract, r.zone], ["Fictive Growth", "Rouen", "CDI", "rouen"]);
     assert.ok(!r.fingerprint.startsWith("?|"));
   });
+
+  it("annonce collée à la main : score recalculé, jamais écrasée par la collecte suivante", async () => {
+    const seul = { source: "indeed", sourceJobId: "colle-1", url: "https://fr.indeed.com/viewjob?jk=colle1", title: "Chargé de projet CRM", company: "Collage fictif", city: "Caen", postalCode: "14", lat: 49.1829, lon: -0.3707, salaryStructured: null, salaryRaw: null, remoteRaw: null, descriptionPartial: true };
+    const { jobId } = await save(sql, raw({ ...seul, description: null }));
+    const texte = `Vous pilotez le CRM HubSpot et les campagnes. ${"Vous suivez les indicateurs avec les équipes. ".repeat(6)}Rythme : 4 jours sur site par semaine.`;
+    await assert.rejects(applyMutation(sql, { action: "describe", id: jobId, description: "trop court" }));
+    await applyMutation(sql, { action: "describe", id: jobId, description: texte });
+    assert.equal(await rescoreAll(sql, DEFAULT_PREFERENCES, { onlyId: jobId }), 1);
+    await save(sql, raw({ ...seul, description: "Extrait court de l'alerte" }));
+    const [r] = await sql`select description, description_partial, remote, score_details->>'excluded' as excluded from jobs where id = ${jobId}`;
+    assert.deepEqual([r.description, r.description_partial, r.remote], [texte, false, "hybride"]);
+    assert.match(r.excluded, /4 jours sur place/);
+  });
 });
 
 describe("candidatures (phase 2)", { skip: !url && "TEST_DATABASE_URL non défini" }, () => {

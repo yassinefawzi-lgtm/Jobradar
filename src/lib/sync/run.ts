@@ -63,9 +63,9 @@ export async function runSync(sql: postgres.Sql, opts: SyncOptions = {}): Promis
   const runId = await startRun(sql, opts.trigger ?? "cli");
   const firstRun = Number((await sql<{ n: number }[]>`select count(*)::int as n from jobs`)[0].n) === 0;
   const maxAgeDays = opts.maxAgeDays ?? (firstRun ? 30 : 7);
-  const queries = defaultQueries(prefs.acceptCaen);
+  const queries = defaultQueries(prefs);
   const geoCache = geocodeCacheFor(sql);
-  const zoneSettings = { rouenRadiusKm: prefs.rouenRadiusKm, caenRadiusKm: prefs.caenRadiusKm };
+  const zoneSettings = { rouenRadiusKm: prefs.rouenRadiusKm, caenRadiusKm: prefs.caenRadiusKm, parisRadiusKm: prefs.parisRadiusKm };
   const connectors = (opts.connectors ?? defaultConnectors()).filter((c) => !opts.only || opts.only.includes(c.id));
   const reports: SourceReport[] = [];
   log(`Synchronisation #${runId} — fenêtre ${maxAgeDays} jours, ${queries.length} recherches`);

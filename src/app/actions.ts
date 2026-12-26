@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { checkPassword, createSessionToken, SESSION_COOKIE, SESSION_DAYS, verifySessionToken } from "@/lib/auth";
 import { db } from "@/lib/db/client";
 import { applyMutation } from "@/lib/db/jobs";
-import { updatePreferences } from "@/lib/db/repo";
+import { loadPreferences, updatePreferences } from "@/lib/db/repo";
 import { preferencesSchema } from "@/lib/scoring/preferences";
 import { rescoreAll } from "@/lib/sync/rescore";
 import { z } from "zod";
@@ -76,7 +76,10 @@ export async function mutateJob(formData: FormData) {
   if (action === "ignore") input.reason = formData.get("reason");
   if (action === "notes") input.notes = String(formData.get("notes") ?? "");
   if (action === "report") input.message = String(formData.get("message") ?? "");
+  if (action === "describe") input.description = String(formData.get("description") ?? "");
   await applyMutation(db(), input);
+  // Annonce collée : le score est recalculé tout de suite sur le texte complet.
+  if (action === "describe") await rescoreAll(db(), await loadPreferences(db()), { onlyId: uuid.parse(id) });
   revalidatePath("/", "layout");
   const back = String(formData.get("redirect") ?? "");
   if (back.startsWith("/") && !back.startsWith("//")) redirect(back);

@@ -21,7 +21,7 @@ Application personnelle de recherche d'emploi : collecte quotidienne d'offres r�
 | « J'ai postulé » : copie figée + relance à J+7, tableau des candidatures, relances sur l'accueil | Fonctionne, testé |
 | Profil modifiable dans l'application (validé avant enregistrement) | Fonctionne, testé |
 | Rédaction par l'IA (Claude) | Code prêt, testé sur réponses simulées ; **pas encore testé en réel** (clé à fournir) |
-| Synchro quotidienne à 7 h 30 (GitHub Actions, heure d'été/hiver gérée), lancement manuel | Code prêt ; **à activer** avec les secrets GitHub (voir « Mise en service ») |
+| Synchro trois fois par jour (GitHub Actions), lancement manuel | Code prêt ; **à activer** avec les secrets GitHub (voir « Mise en service ») |
 | E-mails d'alerte : lecture puis corbeille | Fonctionne en réel (Gmail). Lecteurs Indeed, LinkedIn, France Travail, Apec et HelloWork testés sur de vrais e-mails ; Welcome to the Jungle : aucun e-mail reçu, non testé |
 | Résumé quotidien par e-mail (offres ≥ 85, jamais deux fois) et alerte en cas d'échec | Testé avec un envoi simulé ; envoi réel non testé |
 | Spontanées, Stats | Phases 3 et 5 |
@@ -64,12 +64,11 @@ si la base change de région, change aussi ce réglage.
      et si tu les as : `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `FRANCE_TRAVAIL_CLIENT_ID`, `FRANCE_TRAVAIL_CLIENT_SECRET`.
    - *Variables* (facultatives) : `APP_URL` (adresse Vercel, pour les liens du résumé), `NOTIFY_TO`, `NOTIFY_MIN_SCORE` (85 par défaut).
 3. GitHub → Actions → **Synchro** → *Run workflow* pour un premier passage (rattrapage de 30 jours sur une base vide).
-4. Ensuite, tout est automatique chaque matin. En cas d'échec, GitHub t'envoie un e-mail, et JobRadar aussi si Gmail est configuré.
-5. **Heure fiable (recommandé)** : les tâches planifiées de GitHub arrivent souvent avec plusieurs heures de retard
-   (constaté : vers 17-19 h au lieu de 7 h 30). Le cron de Vercel (`vercel.json`, 6 h UTC soit 7 h-8 h à Paris en hiver)
-   déclenche alors la synchro dans l'heure prévue. Dans Vercel → Settings → Environment Variables, ajoute :
+4. Ensuite, tout est automatique, trois fois par jour. En cas d'échec, GitHub t'envoie un e-mail, et JobRadar aussi si Gmail est configuré.
+5. **Heure fiable (facultatif)** : GitHub lance ses tâches avec jusqu'à 7 h 40 de retard. Les trois horaires en tiennent compte,
+   mais le cron de Vercel (`vercel.json`, 6 h UTC soit 7 h-8 h à Paris en hiver) garantit en plus une collecte à heure fixe. Dans Vercel → Settings → Environment Variables, ajoute :
    `CRON_SECRET` (une longue valeur aléatoire), `GITHUB_DISPATCH_TOKEN` et `GITHUB_REPOSITORY` (voir point 6), puis redéploie.
-   Le déclenchement GitHub de l'après-midi reste en secours ; un second passage le même jour ne fait qu'une collecte incrémentale.
+   Les déclenchements GitHub restent en place ; un second passage le même jour ne fait qu'une collecte incrémentale.
 6. Bouton « Lancer une synchro » dans l'appli (et cron ci-dessus) : dans Vercel, `GITHUB_DISPATCH_TOKEN` (jeton GitHub à grain fin,
    ce dépôt seulement, permission *Actions : lecture et écriture*) et `GITHUB_REPOSITORY` (`yassinefawzi-lgtm/jobradar`).
 

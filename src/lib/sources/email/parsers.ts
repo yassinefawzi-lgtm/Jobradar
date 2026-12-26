@@ -337,6 +337,38 @@ export function parseByLinks(mail: AlertEmail): RawJob[] {
   return jobs;
 }
 
+/**
+ * Même suggestion, lue dans la version texte de l'e-mail. Bloc régulier juste avant « Voir l'emploi: <lien> » :
+ * intitulé, entreprise, lieu, puis « Salaire: … », « Type de poste: … », « Environnement de travail: … ».
+ */
+export function parseIndeedMatchText(mail: AlertEmail): RawJob[] {
+  const lines = (mail.text ?? "").split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim());
+  const linkAt = lines.findIndex((l) => /^voir l['’]emploi\s*:/i.test(l));
+  if (linkAt < 1) return [];
+  const url = [lines[linkAt], lines[linkAt + 1] ?? ""].join(" ").match(/https:\/\/[\w.-]*indeed\.com\/\S+/)?.[0];
+  let end = linkAt - 1;
+  while (end >= 0 && !lines[end]) end--;
+  let start = end;
+  while (start > 0 && lines[start - 1]) start--;
+  const block = lines.slice(start, end + 1);
+  const field = (name: RegExp) => block.slice(1).find((l) => name.test(l))?.replace(/^[^:]*:\s*/, "") ?? null;
+  const head = block.slice(1).filter((l) => !/^(salaire|type de poste|environnement de travail|horaires?|avantages)\b[^:]*:/i.test(l));
+  // Sans entreprise ET lieu identifiables, on préfère conserver l'e-mail que deviner.
+  if (!url || !block[0] || head.length !== 2) return [];
+  const [company, placeRaw] = head;
+  const place = splitPlace(placeRaw);
+  const job = baseJob("indeed", `mail-${hash(`${block[0]}|${company}|${place.city}`)}`, url, block[0]);
+  job.company = company;
+  job.city = place.city;
+  job.postalCode = place.dept;
+  job.salaryRaw = field(/^salaire/i);
+  job.contractRaw = field(/^type de poste/i);
+  job.remoteRaw = field(/^environnement de travail/i);
+  applyIndeedPlace(job, placeRaw);
+  job.extra = { fromEmail: true, departement: place.dept };
+  return [job];
+}
+
 /** Suggestion Indeed (match.indeed.com) : une seule offre par e-mail, « Entreprise · 76000 Rouen » sous le titre. */
 export function parseIndeedMatch(mail: AlertEmail): RawJob[] {
   const body = (mail.html ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "");
@@ -368,12 +400,14 @@ export function parseIndeedMatch(mail: AlertEmail): RawJob[] {
   return [];
 }
 
+const firstNonEmpty = (a: RawJob[], b: () => RawJob[]) => (a.length ? a : b());
+
 /** Choisit le lecteur selon l'expéditeur. Retourne null si l'e-mail n'est pas une alerte reconnue. */
 export function parseAlertEmail(received: AlertEmail): ParsedAlert | null {
   const mail = unforward(received);
   if (!isAlertSender(mail.from)) return null;
   if (/jobalert\.indeed\.com/i.test(mail.from)) return { parser: "indeed", jobs: parseIndeed(mail) };
-  if (/match\.indeed\.com/i.test(mail.from)) return { parser: "indeed-suggestion", jobs: parseIndeedMatch(mail) };
+  if (/match\.indeed\.com/i.test(mail.from)) return { parser: "indeed-suggestion", jobs: firstNonEmpty(parseIndeedMatch(mail), () => parseIndeedMatchText(mail)) };
   return { parser: "liens", jobs: parseByLinks(mail) };
 }
 

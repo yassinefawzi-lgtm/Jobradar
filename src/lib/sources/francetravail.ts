@@ -1,7 +1,6 @@
 import type { RawJob } from "../types";
 import { BudgetExceededError } from "./http";
-import type { Env } from "./types";
-import type { Connector, ConnectorContext, ConnectorResult, SearchQuery } from "./types";
+import { type Connector, type ConnectorContext, type ConnectorResult, type Env, isLocal, type LocalArea } from "./types";
 
 /**
  * France Travail — API Offres d'emploi v2 (https://francetravail.io).
@@ -12,7 +11,7 @@ const TOKEN_URL = "https://entreprise.francetravail.fr/connexion/oauth2/access_t
 const SEARCH_URL = "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search";
 const SCOPE = "api_offresdemploiv2 o2dsoffre";
 /** Codes INSEE des communes de référence. */
-const COMMUNES: Record<SearchQuery["area"], { commune: string; distance: number }> = {
+const COMMUNES: Record<LocalArea, { commune: string; distance: number }> = {
   rouen: { commune: "76540", distance: 30 },
   caen: { commune: "14118", distance: 25 },
 };
@@ -89,7 +88,7 @@ export function franceTravailConnector(env: Env = process.env): Connector {
       const now = new Date();
       const since = new Date(now.getTime() - Math.max(1, ctx.maxAgeDays) * 86_400_000);
       try {
-        for (const q of ctx.queries) {
+        for (const q of ctx.queries.filter(isLocal)) {
           const p = new URLSearchParams({
             motsCles: q.keywords,
             commune: COMMUNES[q.area].commune,

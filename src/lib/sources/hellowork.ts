@@ -11,9 +11,11 @@ import type { Connector, ConnectorContext, ConnectorResult, SearchQuery } from "
  */
 
 const BASE = "https://www.hellowork.com";
-const LOCATIONS: Record<SearchQuery["area"], { l: string; ray: number }> = {
+const LOCATIONS: Record<SearchQuery["area"], { l?: string; ray?: number; t?: string }> = {
   rouen: { l: "Rouen 76000", ray: 30 },
   caen: { l: "Caen 14000", ray: 25 },
+  paris: { l: "Paris 75000", ray: 20, t: "Partiel" },
+  france: { t: "Complet" },
 };
 const MAX_PAGES = 3;
 
@@ -21,8 +23,9 @@ export function searchUrl(q: SearchQuery, page: number, maxAgeDays: number): str
   const loc = LOCATIONS[q.area];
   const p = new URLSearchParams();
   p.set("k", q.keywords);
-  p.set("l", loc.l);
-  p.set("ray", String(loc.ray));
+  if (loc.l) p.set("l", loc.l);
+  if (loc.ray) p.set("ray", String(loc.ray));
+  if (loc.t) p.set("t", loc.t);
   p.append("c", "CDI");
   p.append("c", "CDD");
   p.set("st", "date");

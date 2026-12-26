@@ -44,7 +44,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
           );
         })}
         <div className="card space-y-2 p-4 text-sm">
-          <p>Collecte automatique une fois par jour. Prévue vers 7 h 30, elle part souvent plus tard : GitHub retarde ses tâches planifiées.</p>
+          <p>Collecte automatique trois fois par jour, dont une terminée le matin. L&apos;heure exacte varie : GitHub retarde ses tâches planifiées.</p>
           {lancement === "ok" && <p className="text-good">Synchro lancée. Résultat dans quelques minutes dans l&apos;historique ci-dessous.</p>}
           {lancement?.startsWith("echec") && <p className="text-bad">Lancement refusé par GitHub ({lancement}). Vérifie GITHUB_DISPATCH_TOKEN.</p>}
           {dispatchConfigured() ? (

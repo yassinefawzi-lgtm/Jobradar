@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { onsiteDays } from "../src/lib/normalize/onsite";
 import { describe, it } from "node:test";
 import { findDuplicate, type ExistingJob } from "../src/lib/dedupe/dedupe";
 import { canonicalUrl, computeZone, detectRemote, fingerprint, normalizeContract } from "../src/lib/normalize/job";
@@ -117,5 +118,35 @@ describe("déduplication", () => {
       existing,
     );
     assert.equal(m, null);
+  });
+});
+
+describe("jours sur place par semaine", () => {
+  for (const [text, days] of [
+    ["3 jours de télétravail par semaine", 2],
+    ["Télétravail (jusqu'à 2j/semaine) ; tickets restaurant", 3],
+    ["Lieu : Paris Télétravail : 2 jours par semaine", 3],
+    ["2 à 3 jours de télétravail", 2],
+    ["deux jours par semaine en télétravail", 3],
+    ["Rythme : 2 jours sur site, 3 jours en télétravail", 2],
+    ["présence 3 jours/semaine au bureau, 3 jours par semaine au bureau", 3],
+    ["2 jours de télétravail par mois", null],
+    ["équilibre grâce au télétravail7 jours offerts en plus des 25 jours de congés", null],
+    ["Télétravail partiel possible", null],
+    ["5 jours de télétravail", 0],
+    ["", null],
+  ] as const)
+    it(`« ${text} » → ${days}`, () => assert.equal(onsiteDays(text), days));
+
+  it("télétravail : « 2 jours en présentiel » = hybride ; une formation en présentiel ne dit rien du poste", () => {
+    assert.equal(detectRemote("2 jours en présentiel par semaine"), "hybride");
+    assert.equal(detectRemote(null, "Chargé CRM", "Vous animez des formations en présentiel."), "inconnu");
+    assert.equal(detectRemote("En présentiel"), "aucun");
+    assert.equal(detectRemote("Pas de télétravail"), "aucun");
+  });
+  it("Paris : zone dédiée, sauf 100 % télétravail", () => {
+    assert.equal(computeZone({ lat: 48.859, lon: 2.347 }, "hybride", ZONES).zone, "paris");
+    assert.equal(computeZone({ lat: 48.859, lon: 2.347 }, "total", ZONES).zone, "teletravail");
+    assert.equal(computeZone({ lat: 45.76, lon: 4.83 }, "hybride", ZONES).zone, "autre");
   });
 });

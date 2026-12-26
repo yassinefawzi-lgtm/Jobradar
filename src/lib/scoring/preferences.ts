@@ -6,6 +6,11 @@ export const preferencesSchema = z.object({
   rouenRadiusKm: z.number().min(5).max(150),
   caenRadiusKm: z.number().min(0).max(150),
   acceptCaen: z.boolean(),
+  /** Paris et proche couronne : seulement avec télétravail partiel. */
+  acceptParisHybrid: z.boolean(),
+  parisRadiusKm: z.number().min(0).max(100),
+  /** Jours sur place par semaine acceptés à Caen et à Paris. */
+  maxOnsiteDays: z.number().min(0).max(5),
   acceptFullRemote: z.boolean(),
   acceptHybridElsewhere: z.boolean(),
   contracts: z.object({ CDI: z.boolean(), CDD: z.boolean(), INTERIM: z.boolean(), STAGE: z.boolean(), ALTERNANCE: z.boolean(), FREELANCE: z.boolean() }),
@@ -32,6 +37,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   rouenRadiusKm: 30,
   caenRadiusKm: 25,
   acceptCaen: true,
+  acceptParisHybrid: true,
+  parisRadiusKm: 25,
+  maxOnsiteDays: 2,
   acceptFullRemote: true,
   acceptHybridElsewhere: false,
   contracts: { CDI: true, CDD: true, INTERIM: false, STAGE: false, ALTERNANCE: false, FREELANCE: true },

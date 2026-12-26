@@ -46,6 +46,10 @@ describe("HelloWork", () => {
   });
 
   it("construit l'URL de recherche (CDI + CDD, tri par date, rayon)", () => {
+    const paris = new URL(searchUrl({ keywords: "CRM", area: "paris" }, 1, 7)).searchParams;
+    assert.deepEqual([paris.get("l"), paris.get("t")], ["Paris 75000", "Partiel"]);
+    const france = new URL(searchUrl({ keywords: "CRM", area: "france" }, 1, 7)).searchParams;
+    assert.deepEqual([france.get("l"), france.get("t")], [null, "Complet"]);
     const u = new URL(searchUrl({ keywords: "CRM", area: "rouen" }, 2, 7));
     assert.equal(u.searchParams.get("k"), "CRM");
     assert.deepEqual(u.searchParams.getAll("c"), ["CDI", "CDD"]);

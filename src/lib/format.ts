@@ -36,6 +36,7 @@ export function salaryNetHint(s: Salary | null): string | null {
 export const ZONE_LABELS: Record<string, string> = {
   rouen: "Zone Rouen",
   caen: "Zone Caen",
+  paris: "Paris",
   teletravail: "Télétravail",
   autre: "Hors zone",
   inconnue: "Lieu inconnu",
@@ -71,7 +72,7 @@ export function locationLabel(city: string | null, zone: string, distanceKm: num
   if (!city && zone === "teletravail") return REMOTE_LABELS.total;
   const place = city ?? "Lieu non précisé";
   if (distanceKm === null) return place;
-  const ref = zone === "caen" ? "Caen" : "Rouen";
+  const ref = zone === "caen" ? "Caen" : zone === "paris" ? "Paris" : "Rouen";
   return `${place} · ${Math.round(distanceKm)} km de ${ref}`;
 }
 

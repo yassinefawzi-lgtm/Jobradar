@@ -91,6 +91,19 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             <h2 className="font-semibold">Description</h2>
             {job.description_partial && <p className="mt-1 text-sm text-warn">Extrait seulement : ouvre l&apos;annonce d&apos;origine pour le texte complet.</p>}
             <div className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed text-text-2">{job.description ?? "Description non fournie par l'e-mail d'alerte. Ouvre l'annonce d'origine pour la lire."}</div>
+            {(!job.description || job.description_partial) && (
+              <form action={mutateJob} className="mt-4 space-y-2 border-t border-border pt-4">
+                <input type="hidden" name="id" value={job.id} />
+                <input type="hidden" name="action" value="describe" />
+                <input type="hidden" name="redirect" value={here} />
+                <label htmlFor="annonce" className="block text-sm font-medium">
+                  Coller l&apos;annonce complète
+                </label>
+                <p className="text-sm text-text-2">Le score, le CV et la lettre s&apos;appuieront sur le texte entier.</p>
+                <textarea id="annonce" name="description" required minLength={200} maxLength={30000} rows={5} className="field" placeholder="Texte copié depuis l'annonce d'origine (200 caractères minimum)" />
+                <SubmitButton className="btn" pendingLabel="Calcul…">Recalculer le score</SubmitButton>
+              </form>
+            )}
           </section>
 
           {d && (
@@ -183,6 +196,7 @@ function eventLabel(e: { type: string; payload: Record<string, unknown> | null }
   if (e.type === "ignoree") return `ignorée (${(IGNORE_LABELS[p.reason as IgnoreReason] ?? String(p.reason)).toLowerCase()})`;
   if (e.type === "favori") return p.value ? "ajoutée aux favoris" : "retirée des favoris";
   if (e.type === "erreur_signalee") return `erreur signalée : ${p.message}`;
+  if (e.type === "annonce_collee") return "annonce complète collée, score recalculé";
   if (e.type === "relance") return "relance faite";
   const detail = Object.values(p).join(", ");
   return e.type.replace(/_/g, " ") + (detail ? ` : ${detail}` : "");

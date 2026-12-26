@@ -1,11 +1,10 @@
 import type { RawJob } from "../types";
 import { BudgetExceededError } from "./http";
-import type { Env } from "./types";
-import type { Connector, ConnectorContext, ConnectorResult, SearchQuery } from "./types";
+import { type Connector, type ConnectorContext, type ConnectorResult, type Env, isLocal, type LocalArea, type SearchQuery } from "./types";
 
 /** Adzuna Jobs API (France) — https://developer.adzuna.com. Clés : ADZUNA_APP_ID, ADZUNA_APP_KEY. */
 
-const WHERE: Record<SearchQuery["area"], { where: string; distanceKm: number }> = {
+const WHERE: Record<LocalArea, { where: string; distanceKm: number }> = {
   rouen: { where: "Rouen", distanceKm: 30 },
   caen: { where: "Caen", distanceKm: 25 },
 };
@@ -29,7 +28,7 @@ interface AdzunaJob {
   contract_time?: string;
 }
 
-export function adzunaUrl(appId: string, appKey: string, q: SearchQuery, page: number, maxAgeDays: number): string {
+export function adzunaUrl(appId: string, appKey: string, q: SearchQuery & { area: LocalArea }, page: number, maxAgeDays: number): string {
   const p = new URLSearchParams({
     app_id: appId,
     app_key: appKey,
@@ -84,7 +83,7 @@ export function adzunaConnector(env: Env = process.env): Connector {
       const jobs = new Map<string, RawJob>();
       const warnings: string[] = [];
       try {
-        for (const q of ctx.queries) {
+        for (const q of ctx.queries.filter(isLocal)) {
           for (let page = 1; page <= MAX_PAGES; page++) {
             const data = await ctx.http.json<{ results?: AdzunaJob[] }>(adzunaUrl(appId!, appKey!, q, page, ctx.maxAgeDays));
             const results = data.results ?? [];

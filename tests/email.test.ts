@@ -113,6 +113,16 @@ describe("e-mails d'alerte : Apec, LinkedIn, France Travail, suggestion Indeed (
     assert.deepEqual([j.company, j.city, j.postalCode, j.contractRaw, j.salaryRaw], ["Repar'stores", "Montpellier", "34070", "CDI", "À partir de 30 000 € par an"]);
     assert.match(j.description!, /Génération de leads/);
   });
+  it("suggestion Indeed illisible en HTML : lue dans la version texte", () => {
+    const text = (block: string) => `Bonjour,\n\nVotre parcours pourrait correspondre. Envoyez votre candidature.\n\n${block}\n\nVoir l'emploi: https://cts.indeed.com/v3/abc/def\nPostuler maintenant: https://cts.indeed.com/v3/abc/ghi\n\nNon: https://cts.indeed.com/v3/zzz\n`;
+    const one = (block: string) => parseAlertEmail(mail({ from: "donotreply@match.indeed.com", html: "<p>autre mise en page</p>", text: text(block) }))!.jobs;
+    const [a] = one("Consultant Formateur H/F\nEXEMPLE CONSEIL\nMont-Saint-Aignan (76)\nType de poste: CDI, Temps plein");
+    assert.deepEqual([a.title, a.company, a.city, a.postalCode, a.contractRaw, a.salaryRaw, a.url], ["Consultant Formateur H/F", "EXEMPLE CONSEIL", "Mont-Saint-Aignan", "76", "CDI, Temps plein", null, "https://cts.indeed.com/v3/abc/def"]);
+    const [b] = one("Media Buyer - FREELANCE - Télétravail\nEXEMPLE\nTélétravail\nSalaire: 50 000 € par mois\nType de poste: Indépendant / freelance, Temps partiel\nEnvironnement de travail: Télétravail");
+    const n = normalizeJob(b, { rouenRadiusKm: 30, caenRadiusKm: 25 });
+    assert.deepEqual([b.city, b.salaryRaw, n.contract, n.remote, n.zone], [null, "50 000 € par mois", "FREELANCE", "total", "teletravail"]);
+    assert.deepEqual(one("Titre seul\nLieu ou entreprise ?"), []); // ambigu : e-mail conservé, rien d'inventé
+  });
   it("aucune date de publication inventée quand l'e-mail n'en donne pas", () => {
     assert.ok(read("offres@diffusion.apec.fr", "apec-alert").every((j) => j.publishedAt === null));
   });

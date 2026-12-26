@@ -195,3 +195,35 @@ describe("scoring", () => {
     assert.equal(scoreJob({ ...base, title: "Chargé de marketing assurances" }, DEFAULT_PREFERENCES, NOW).excluded, null);
   });
 });
+
+describe("Caen et Paris : 2 jours sur place maximum", () => {
+  const at = (zone: "caen" | "paris", remote: ScoreInput["remote"], extra = "") =>
+    scoreJob({ ...base, zone, remote, distanceKm: 5, description: `${base.description} ${extra}` }, DEFAULT_PREFERENCES, NOW);
+  for (const zone of ["caen", "paris"] as const) {
+    it(`${zone} : 3 jours de télétravail accepté, 2 jours refusé, sur place refusé`, () => {
+      const ok = at(zone, "hybride", "3 jours de télétravail par semaine.");
+      assert.equal(ok.excluded, null);
+      assert.notEqual(ok.recommendation, "À vérifier");
+      assert.match(at(zone, "hybride", "2 jours de télétravail par semaine.").excluded!, /3 jours sur place/);
+      assert.match(at(zone, "aucun").excluded!, /sur place/);
+    });
+    it(`${zone} : hybride sans nombre de jours, gardée mais à vérifier et moins bien notée`, () => {
+      const r = at(zone, "hybride");
+      assert.equal(r.excluded, null);
+      assert.equal(r.recommendation, "À vérifier");
+      assert.ok(r.score < at(zone, "hybride", "3 jours de télétravail par semaine.").score);
+    });
+  }
+  it("télétravail non mentionné : écartée à Paris, à vérifier à Caen", () => {
+    assert.match(at("paris", "inconnu").excluded!, /aucun télétravail/);
+    assert.equal(at("caen", "inconnu").excluded, null);
+  });
+  it("Rouen : aucune limite de présence", () => {
+    assert.equal(scoreJob({ ...base, remote: "aucun", description: `${base.description} 5 jours sur site.` }, DEFAULT_PREFERENCES, NOW).excluded, null);
+  });
+  it("sans description : score sous 70 tant que l'annonce n'est pas lue", () => {
+    const r = scoreJob({ ...base, description: null }, DEFAULT_PREFERENCES, NOW);
+    assert.ok(r.score < 70);
+    assert.equal(r.recommendation, "À vérifier");
+  });
+});

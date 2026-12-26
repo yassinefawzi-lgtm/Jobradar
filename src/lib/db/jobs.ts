@@ -45,7 +45,7 @@ export const filtersSchema = z.object({
   q: z.string().trim().max(100).optional(),
   minScore: z.coerce.number().int().min(0).max(100).optional(),
   contract: z.enum(["CDI", "CDD", "AUTRE"]).optional(),
-  zone: z.enum(["rouen", "caen", "teletravail", "autre", "inconnue"]).optional(),
+  zone: z.enum(["rouen", "caen", "paris", "teletravail", "autre", "inconnue"]).optional(),
   remote: z.enum(["total", "hybride", "aucun", "inconnu"]).optional(),
   family: z.enum(["A", "B", "C", "D", "E", "F"]).optional(),
   source: z.string().trim().max(30).optional(),
@@ -156,6 +156,7 @@ export const mutationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ignore"), id: z.uuid(), reason: z.enum(IGNORE_REASONS) }),
   z.object({ action: z.literal("later"), id: z.uuid() }),
   z.object({ action: z.literal("notes"), id: z.uuid(), notes: z.string().max(5000) }),
+  z.object({ action: z.literal("describe"), id: z.uuid(), description: z.string().trim().min(200).max(30_000) }),
   z.object({ action: z.literal("report"), id: z.uuid(), message: z.string().trim().min(3).max(1000) }),
 ]);
 export type Mutation = z.infer<typeof mutationSchema>;
@@ -185,6 +186,10 @@ export async function applyMutation(sql: Sql, input: unknown): Promise<void> {
         break;
       case "notes":
         await tx`update jobs set notes = ${m.notes || null}, updated_at = now() where id = ${m.id}`;
+        break;
+      case "describe":
+        await tx`update jobs set description = ${m.description}, description_partial = false, updated_at = now() where id = ${m.id}`;
+        await tx`insert into job_events (job_id, type, payload) values (${m.id}, 'annonce_collee', ${tx.json({ caracteres: m.description.length })})`;
         break;
       case "report":
         await tx`insert into job_events (job_id, type, payload) values (${m.id}, 'erreur_signalee', ${tx.json({ message: m.message })})`;

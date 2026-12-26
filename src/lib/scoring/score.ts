@@ -1,5 +1,6 @@
 import { HOURS_PER_DAY, referenceAnnual, referenceDaily } from "../normalize/salary";
 import { normalizeCompany } from "../normalize/job";
+import { onsiteDays } from "../normalize/onsite";
 import { fold } from "../normalize/text";
 import type { Contract, Remote, Salary, Zone } from "../types";
 import {
@@ -70,7 +71,9 @@ export interface ScoreResult {
   summary: string;
 }
 
-export const SCORING_VERSION = 1;
+export const SCORING_VERSION = 2;
+/** Sans texte exploitable, une offre reste sous le seuil « pertinente » (70) tant que l'annonce n'a pas été lue. */
+const LOW_CONFIDENCE_CAP = 69;
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -152,10 +155,18 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
       EXCLUDED_FREELANCE_TITLES.find((e) => e.pattern.test(titleF))?.reason ??
       (FRANCHISE_SIGNALS.test(`${fold(input.contractRaw)} ${allF}`) ? "Franchise ou réseau, pas une mission" : null);
   }
+  // Caen et Paris : présence limitée. Une annonce muette sur le sujet est gardée, mais signalée à vérifier.
+  const distant = input.zone === "caen" || input.zone === "paris";
+  const place = input.zone === "paris" ? "Paris" : "Caen";
+  const onsite = distant ? onsiteDays(input.title, input.description) : null;
   const acceptHybrid = prefs.acceptHybridElsewhere || freelance;
   if (!excluded) {
     if (input.zone === "autre" && !(input.remote === "hybride" && acceptHybrid)) excluded = "Hors zone";
     if (input.zone === "caen" && !prefs.acceptCaen) excluded = "Hors zone (Caen désactivé)";
+    else if (input.zone === "paris" && !prefs.acceptParisHybrid) excluded = "Hors zone (Paris désactivé)";
+    else if (distant && onsite !== null && onsite > prefs.maxOnsiteDays) excluded = `${place} : ${String(onsite).replace(".", ",")} jours sur place par semaine (maximum ${prefs.maxOnsiteDays})`;
+    else if (input.zone === "paris" && input.remote !== "hybride") excluded = input.remote === "aucun" ? "Paris : poste sur place" : "Paris : aucun télétravail annoncé";
+    else if (input.zone === "caen" && input.remote === "aucun") excluded = "Caen : poste sur place";
     if (input.zone === "teletravail" && !prefs.acceptFullRemote) excluded = "Télétravail complet désactivé";
   }
 
@@ -256,7 +267,11 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
       break;
     case "caen":
       locRatio = 0.65;
-      locNotes.push(`Zone Caen${d !== null ? ` (${Math.round(d)} km de Rouen)` : ""}`);
+      locNotes.push(`Zone Caen${d !== null ? ` (à ${Math.round(d)} km)` : ""}`);
+      break;
+    case "paris":
+      locRatio = 0.45;
+      locNotes.push(`Paris et proche couronne${d !== null ? ` (à ${Math.round(d)} km du centre)` : ""}`);
       break;
     case "teletravail":
       locRatio = 0.8;
@@ -274,6 +289,16 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
   if (input.remote === "hybride" && input.zone !== "autre") {
     locRatio = Math.min(1, locRatio + 0.1);
     locNotes.push("Télétravail partiel mentionné");
+  }
+  if (distant && onsite !== null && onsite <= prefs.maxOnsiteDays) {
+    locRatio = Math.min(1, locRatio + 0.1);
+    locNotes.push(`${String(onsite).replace(".", ",")} jour(s) sur place par semaine (maximum ${prefs.maxOnsiteDays})`);
+    pros.push(`${place}, ${String(onsite).replace(".", ",")} jour(s) sur place par semaine`);
+  }
+  const onsiteUnknown = distant && onsite === null;
+  if (onsiteUnknown) {
+    locNotes.push(`Nombre de jours sur place non précisé (maximum ${prefs.maxOnsiteDays})`);
+    cons.push(`${place} : nombre de jours sur place à vérifier (maximum ${prefs.maxOnsiteDays} par semaine)`);
   }
   const location = round1(clamp(locRatio, 0, 1) * w.location);
 
@@ -379,6 +404,10 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
       : descLen >= 250 && input.zone !== "inconnue"
         ? "moyenne"
         : "faible";
+  if (!excluded && !input.description && score > LOW_CONFIDENCE_CAP) {
+    score = LOW_CONFIDENCE_CAP;
+    cons.push("Score plafonné : seul l'intitulé est connu, l'annonce reste à lire");
+  }
   let recommendation: Recommendation = excluded
     ? "Ignorer"
     : score >= 80
@@ -389,6 +418,7 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
           ? "À vérifier"
           : "Ignorer";
   if (!excluded && confidence === "faible" && recommendation !== "Ignorer") recommendation = "À vérifier";
+  if (!excluded && onsiteUnknown && (recommendation === "Postuler" || recommendation === "À tenter")) recommendation = "À vérifier";
   if (!excluded && obstacles.length >= 2 && recommendation === "Postuler") recommendation = "À tenter";
   // Salaire publié sous le minimum : jamais "Postuler" d'emblée.
   if (!excluded && ref !== null && ref < prefs.minAnnualGross && recommendation === "Postuler") recommendation = "À tenter";

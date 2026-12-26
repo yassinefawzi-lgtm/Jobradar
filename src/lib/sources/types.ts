@@ -3,9 +3,13 @@ import type { PoliteHttp } from "./http";
 
 export interface SearchQuery {
   keywords: string;
-  /** Zone de recherche. */
-  area: "rouen" | "caen";
+  /** Zone de recherche. « paris » : télétravail partiel seulement ; « france » : 100 % télétravail. */
+  area: LocalArea | "paris" | "france";
 }
+export type LocalArea = "rouen" | "caen";
+
+/** Pour les sources sans filtre de télétravail : elles ne cherchent qu'autour de Rouen et de Caen. */
+export const isLocal = (q: SearchQuery): q is SearchQuery & { area: LocalArea } => q.area === "rouen" || q.area === "caen";
 
 export interface ConnectorContext {
   http: PoliteHttp;
@@ -57,9 +61,14 @@ export const DEFAULT_KEYWORDS = [
   "amélioration des processus",
 ];
 
-export function defaultQueries(includeCaen: boolean): SearchQuery[] {
+/** Hors Normandie, on ne cherche que le cœur de cible : le volume y est bien plus élevé. */
+const CORE = DEFAULT_KEYWORDS.slice(0, 9);
+
+export function defaultQueries(prefs: { acceptCaen: boolean; acceptParisHybrid: boolean; acceptFullRemote: boolean }): SearchQuery[] {
   const q: SearchQuery[] = DEFAULT_KEYWORDS.map((keywords) => ({ keywords, area: "rouen" as const }));
-  if (includeCaen) q.push(...DEFAULT_KEYWORDS.slice(0, 8).map((keywords) => ({ keywords, area: "caen" as const })));
+  if (prefs.acceptCaen) q.push(...DEFAULT_KEYWORDS.slice(0, 8).map((keywords) => ({ keywords, area: "caen" as const })));
+  if (prefs.acceptFullRemote) q.push(...CORE.map((keywords) => ({ keywords, area: "france" as const })));
+  if (prefs.acceptParisHybrid) q.push(...CORE.map((keywords) => ({ keywords, area: "paris" as const })));
   return q;
 }
 

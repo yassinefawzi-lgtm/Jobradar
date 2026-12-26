@@ -25,7 +25,7 @@ const VIEWS: { label: string; only?: Filters["only"]; status?: Filters["status"]
 const PANEL: { key: Key; label: string; options: Options; salariedOnly?: boolean }[] = [
   { key: "minScore", label: "Score", options: [["", "Tous"], ["55", "55 et plus"], ["70", "70 et plus"], ["85", "85 et plus"]] },
   { key: "days", label: "Publication", options: [["", "Toutes dates"], ["1", "24 heures"], ["3", "3 jours"], ["7", "7 jours"], ["30", "30 jours"]] },
-  { key: "zone", label: "Zone", salariedOnly: true, options: [["", "Toutes"], ["rouen", "Rouen"], ["caen", "Caen"], ["teletravail", "Télétravail complet"], ["inconnue", "Lieu inconnu"]] },
+  { key: "zone", label: "Zone", salariedOnly: true, options: [["", "Toutes"], ["rouen", "Rouen"], ["caen", "Caen"], ["paris", "Paris (hybride)"], ["teletravail", "Télétravail complet"], ["inconnue", "Lieu inconnu"]] },
   { key: "contract", label: "Contrat", salariedOnly: true, options: [["", "Tous"], ["CDI", "CDI"], ["CDD", "CDD"], ["AUTRE", "Autre ou non précisé"]] },
   { key: "remote", label: "Télétravail", options: [["", "Tous"], ["total", "100 %"], ["hybride", "Partiel"], ["aucun", "Aucun"]] },
   { key: "minSalary", label: "Salaire brut par an", salariedOnly: true, options: [["", "Tous"], ["31000", "31 k€ et plus"], ["35000", "35 k€ et plus"], ["40000", "40 k€ et plus"]] },

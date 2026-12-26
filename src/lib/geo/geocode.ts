@@ -24,6 +24,8 @@ export async function geocodeCity(
   cache: GeocodeCache,
   fetchImpl: typeof fetch = fetch,
 ): Promise<GeoPoint | null> {
+  // « Paris 75000 » n'est pas un vrai code postal (75001 à 75020) : seul le département est fiable.
+  if (/^(75|69|13)000$/.test(postalCode ?? "")) postalCode = postalCode!.slice(0, 2);
   const key = geocodeKey(city, postalCode);
   if (!key) return null;
   const cached = await cache.get(key);

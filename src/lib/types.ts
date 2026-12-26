@@ -1,6 +1,6 @@
 export type Contract = "CDI" | "CDD" | "INTERIM" | "STAGE" | "ALTERNANCE" | "FREELANCE" | "AUTRE" | "INCONNU";
 export type Remote = "total" | "hybride" | "aucun" | "inconnu";
-export type Zone = "rouen" | "caen" | "teletravail" | "autre" | "inconnue";
+export type Zone = "rouen" | "caen" | "paris" | "teletravail" | "autre" | "inconnue";
 export type Availability = "active" | "expiree" | "inconnue";
 
 export const STATUSES = [
