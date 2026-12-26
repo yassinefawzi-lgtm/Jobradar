@@ -25,12 +25,13 @@ async function main() {
       console.log((await sendFailureAlert(sender, to, details)) ? "Alerte d'échec envoyée" : "Alerte d'échec non envoyée (notification non configurée)");
     }
     try {
+      // `||` et non `??` : une variable GitHub absente arrive ici vide, et Number("") vaut 0.
       const r = await sendDigest(sql, {
         sender,
         to,
-        minScore: Number(process.env.NOTIFY_MIN_SCORE ?? 85),
-        max: Number(process.env.NOTIFY_MAX ?? 15),
-        appUrl: process.env.APP_URL ?? null,
+        minScore: Number(process.env.NOTIFY_MIN_SCORE || 85),
+        max: Number(process.env.NOTIFY_MAX || 15),
+        appUrl: process.env.APP_URL || null,
       });
       console.log(r.sent ? `Résumé envoyé : ${r.sent} offre(s)` : `Pas de résumé (${r.reason})`);
     } catch (err) {
