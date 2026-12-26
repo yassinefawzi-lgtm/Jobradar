@@ -26,7 +26,7 @@ export const OWNED_SKILLS: SkillDef[] = [
   { label: "Intégration d'outils / API", patterns: [/\bapi\b/, /\bintegration (d )?(outils|applications|saas)\b/, /\bconnecteurs?\b/, /\binterfacage\b/], factId: "comp.automatisation" },
   { label: "Google Sheets / tableurs", patterns: [/\bgoogle sheets\b/, /\bexcel\b/, /\btableurs?\b/], factId: "comp.automatisation" },
   { label: "Scraping / enrichissement de données", patterns: [/\bscraping\b/, /\benrichissement\b/, /\bqualification (de )?(leads|prospects|donnees)\b/, /\bbase de donnees (clients|prospects)\b/], factId: "comp.data" },
-  { label: "IA générative", patterns: [/\bia generative\b/, /\bintelligence artificielle\b/, /\bchatgpt\b/, /\bllm\b/, /\b(outils )?ia\b/], factId: "comp.automatisation" },
+  { label: "IA générative", patterns: [/\bia generative\b/, /\bintelligence artificielle\b/, /\bchatgpt\b/, /\bllm\b/, /\b(outils )?ia\b/, /\bclaude\b/, /\bgemini\b/], factId: "comp.ia" },
   { label: "Emailing", patterns: [/\bemailing\b/, /\be mailing\b/, /\bnewsletters?\b/, /\bcampagnes? (e ?mail|email)\b/], factId: "comp.prospection" },
   { label: "Analyse de besoins", patterns: [/\banalyse (des|de) besoins?\b/, /\brecueil (des )?besoins\b/, /\bexpression (des|de) besoins?\b/, /\bcahier des charges\b/, /\bspecifications? fonctionnelles?\b/], factId: "comp.analyse-besoins" },
   { label: "Gestion de projet", patterns: [/\bgestion de projets?\b/, /\bpilotage (de )?projets?\b/, /\bcoordination\b/, /\bplanning\b/, /\bretroplanning\b/], factId: "comp.analyse-besoins" },

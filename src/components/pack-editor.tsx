@@ -26,7 +26,7 @@ export function PackEditor({ id, tabs, send, side }: { id: string; tabs: PackTab
     const beforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     const click = (e: MouseEvent) => {
       const link = (e.target as Element | null)?.closest?.("a[href]");
-      if (!link || link.getAttribute("target") === "_blank" || e.ctrlKey || e.metaKey) return;
+      if (!link || link.getAttribute("target") === "_blank" || link.hasAttribute("download") || e.ctrlKey || e.metaKey) return;
       if (!window.confirm("Tes modifications ne sont pas enregistrées. Quitter quand même ?")) {
         e.preventDefault();
         e.stopPropagation();

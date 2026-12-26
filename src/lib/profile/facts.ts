@@ -10,6 +10,7 @@ const familles = z.array(z.enum(["A", "B", "C", "D", "E", "F"])).default([]);
 const id = z.string().regex(/^[a-z]+\.[a-z0-9-]+$/, "identifiant attendu du type « real.mon-fait »");
 
 const realisation = z.object({ id, texte: z.string().min(5), lettre: z.string().optional(), familles, statut });
+const projet = realisation.extend({ titre: z.string().optional(), periode: z.string().optional(), source: z.string().optional() });
 export const factsSchema = z.object({
   identite: z.object({
     nom: z.string(),
@@ -20,6 +21,9 @@ export const factsSchema = z.object({
     telephone: z.string().optional(),
     site: z.string().optional(),
     linkedin: z.string().optional(),
+    github: z.string().optional(),
+    specialites: z.object({ growth: z.string(), autres: z.string() }).optional(),
+    interets: z.array(z.string()).default([]),
     langues: z.array(z.object({ langue: z.string(), niveau: z.string(), statut })).default([]),
   }),
   formation: z.array(z.object({ id, intitule: z.string(), ecole: z.string(), periode: z.string(), detail: z.string().optional(), niveau: z.string().optional(), statut })),
@@ -34,7 +38,8 @@ export const factsSchema = z.object({
       realisations: z.array(realisation).default([]),
     }),
   ),
-  projets_personnels: z.array(realisation).default([]),
+  chiffres: z.array(z.object({ valeur: z.string().max(10), legende: z.string().max(80), preuve: z.string() })).max(3).default([]),
+  projets_personnels: z.array(projet).default([]),
   competences: z.array(
     z.object({ id, nom: z.string(), outils: z.array(z.string()).default([]), preuves: z.array(z.string()).default([]), source: z.string().optional(), statut }),
   ),
@@ -75,6 +80,7 @@ export function parseFactsYaml(source: string): { facts: Facts; errors: null } |
   for (const c of parsed.data.competences) {
     for (const p of c.preuves) if (!ids.has(p)) errors.push(`${c.id} : preuve inconnue « ${p} »`);
   }
+  for (const c of parsed.data.chiffres) if (!ids.has(c.preuve)) errors.push(`chiffre « ${c.valeur} » : preuve inconnue « ${c.preuve} »`);
   return errors.length ? { facts: null, errors } : { facts: parsed.data, errors: null };
 }
 
@@ -102,7 +108,7 @@ export function flattenFacts(f: Facts): Fact[] {
     }
   }
   for (const p of f.projets_personnels) {
-    out.push({ id: p.id, kind: "projet", label: p.texte.slice(0, 60), text: p.texte, letter: p.lettre, families: p.familles, valid: p.statut === "valide" });
+    out.push({ id: p.id, kind: "projet", label: p.titre ?? p.texte.slice(0, 60), text: p.texte, letter: p.lettre, families: p.familles, valid: p.statut === "valide" });
   }
   for (const c of f.competences) {
     out.push({ id: c.id, kind: "competence", label: c.nom, text: [c.nom, ...c.outils].join(" · "), families: [], valid: c.statut === "valide" });

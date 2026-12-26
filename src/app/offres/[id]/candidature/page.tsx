@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { applied, preparePack } from "@/app/actions";
 import { CopyButton } from "@/components/copy-button";
+import { DownloadButton } from "@/components/download-button";
 import { PackEditor } from "@/components/pack-editor";
 import { SubmitButton } from "@/components/submit-button";
 import { Chip } from "@/components/ui";
@@ -115,7 +116,7 @@ export default async function ApplicationPage({
                 ))}
               </div>
             ))}
-            {pack.cv.projects.length > 0 && <h3 className="text-sm font-medium">Projets personnels</h3>}
+            {pack.cv.projects.length > 0 && <h3 className="text-sm font-medium">Projets</h3>}
             {pack.cv.projects.map((s, i) => (
               <SentenceField key={i} path={`cv.projects.${i}`} s={s} issues={v.byPath[`cv.projects.${i}`]} facts={facts} />
             ))}
@@ -146,12 +147,8 @@ export default async function ApplicationPage({
           )}
           {v.ok ? (
             <>
-              <a href={`/api/candidatures/${id}/cv`} target="_blank" className="btn btn-primary">
-                Télécharger le CV (PDF)
-              </a>
-              <a href={`/api/candidatures/${id}/lettre`} target="_blank" className="btn btn-primary">
-                Télécharger la lettre (PDF)
-              </a>
+              <DownloadButton href={`/api/candidatures/${id}/cv`} label="Télécharger le CV (PDF)" />
+              <DownloadButton href={`/api/candidatures/${id}/lettre`} label="Télécharger la lettre (PDF)" />
             </>
           ) : (
             <span className="btn opacity-50" aria-disabled="true">
@@ -181,13 +178,9 @@ export default async function ApplicationPage({
         {app.sent_snapshot && (
           <p className="text-sm text-text-2">
             Version envoyée :{" "}
-            <a href={`/api/candidatures/${id}/cv?version=envoye`} className="text-accent hover:underline" target="_blank">
-              CV
-            </a>{" "}
+            <DownloadButton href={`/api/candidatures/${id}/cv?version=envoye`} label="CV" className="text-accent hover:underline" />{" "}
             ·{" "}
-            <a href={`/api/candidatures/${id}/lettre?version=envoye`} className="text-accent hover:underline" target="_blank">
-              lettre
-            </a>
+            <DownloadButton href={`/api/candidatures/${id}/lettre?version=envoye`} label="lettre" className="text-accent hover:underline" />
           </p>
         )}
           </div>

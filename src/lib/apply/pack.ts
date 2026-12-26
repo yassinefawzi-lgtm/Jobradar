@@ -69,6 +69,11 @@ export function getAt(pack: Pack, p: string): Sentence | undefined {
   return cur as Sentence | undefined;
 }
 
+/** « Chargé de marketing (H/F) » → « Chargé de marketing » : la mention n'a pas sa place dans un CV ou une lettre. */
+export function cleanTitle(title: string): string {
+  return title.replace(/\s*[-–—,|]?\s*(\([HF]\s*\/\s*[HF](\s*\/\s*[XND]+)?\)|\b[HF]\s*\/\s*[HF](\s*\/\s*[XND]+)?\b)/gi, "").replace(/\s{2,}/g, " ").trim() || title;
+}
+
 export function letterText(pack: Pack): string {
   return pack.letter.paragraphs.map((p) => p.map((s) => s.text).join(" ")).join("\n\n");
 }

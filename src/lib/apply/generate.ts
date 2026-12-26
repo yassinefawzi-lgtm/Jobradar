@@ -2,7 +2,7 @@ import { fold } from "../normalize/text";
 import type { Fact, Facts } from "../profile/facts";
 import { OTHER_SKILLS, OWNED_SKILLS } from "../scoring/keywords";
 import type { Family, Preferences } from "../scoring/preferences";
-import type { Pack, Sentence, Variant } from "./pack";
+import { cleanTitle, type Pack, type Sentence, type Variant } from "./pack";
 
 /** Données de l'offre utilisées pour la génération (traitées comme non fiables). */
 export interface OfferInput {
@@ -24,10 +24,10 @@ const VARIANT_FAMILIES: Record<Variant, string[]> = { growth: ["A"], crm: ["B"],
 
 /** Ordre des compétences par variante (identifiants de profile/facts.yaml). */
 export const VARIANT_SKILLS: Record<Variant, string[]> = {
-  growth: ["comp.ads", "comp.seo", "comp.data", "comp.automatisation", "comp.crm", "comp.prospection", "comp.hubspot", "comp.n8n", "comp.analyse-besoins"],
-  crm: ["comp.crm", "comp.hubspot", "comp.automatisation", "comp.n8n", "comp.data", "comp.analyse-besoins", "comp.ads", "comp.seo"],
-  transfo: ["comp.analyse-besoins", "comp.automatisation", "comp.crm", "comp.n8n", "comp.hubspot", "comp.data", "comp.ads"],
-  ops: ["comp.data", "comp.automatisation", "comp.analyse-besoins", "comp.crm", "comp.n8n", "comp.hubspot", "comp.ads"],
+  growth: ["comp.ads", "comp.seo", "comp.ia", "comp.data", "comp.automatisation", "comp.crm", "comp.prospection", "comp.hubspot", "comp.n8n", "comp.analyse-besoins"],
+  crm: ["comp.crm", "comp.hubspot", "comp.automatisation", "comp.ia", "comp.n8n", "comp.data", "comp.analyse-besoins", "comp.ads", "comp.seo"],
+  transfo: ["comp.analyse-besoins", "comp.automatisation", "comp.ia", "comp.crm", "comp.n8n", "comp.hubspot", "comp.data", "comp.ads"],
+  ops: ["comp.data", "comp.automatisation", "comp.ia", "comp.analyse-besoins", "comp.crm", "comp.n8n", "comp.hubspot", "comp.ads"],
 };
 
 /** Intitulé visé (pas un poste occupé) : repris de l'offre, sinon un intitulé générique de la variante. */
@@ -106,6 +106,7 @@ function formatEuros(n: number): string {
 export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, Fact>, prefs: Preferences, opts: { variant?: Variant } = {}): Pack {
   const variant = opts.variant ?? chooseVariant(offer.family);
   const offerF = fold(offerText(offer));
+  const title = cleanTitle(offer.title);
   const valid = (id: string) => flat.get(id)?.valid === true;
 
   // CV : expériences avec 3 à 5 points, triés par pertinence
@@ -122,7 +123,7 @@ export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, 
     .map((p) => flat.get(p.id))
     .filter((f): f is Fact => !!f?.valid)
     .sort((a, b) => relevance(b, variant, offerF) - relevance(a, variant, offerF))
-    .slice(0, 2)
+    .slice(0, 3)
     .map((f) => s(f.text, [f.id]));
   const skills = VARIANT_SKILLS[variant].filter(valid).map((id) => flat.get(id)!.label);
 
@@ -132,7 +133,7 @@ export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, 
   const uniqueTerms = [...new Set(covered.map((c) => TOPIC_PHRASES[c.requirement]))].slice(0, 3);
   const where = offer.company ? ` chez ${offer.company}` : "";
   const need: Sentence[] = [
-    s(offer.freelance ? `Votre mission « ${offer.title} »${where} a retenu mon attention.` : `Votre annonce pour le poste de ${offer.title}${where} a retenu mon attention.`, ["annonce"], "annonce"),
+    s(offer.freelance ? `Votre mission « ${title} »${where} a retenu mon attention.` : `Votre annonce pour le poste de ${title}${where} a retenu mon attention.`, ["annonce"], "annonce"),
     uniqueTerms.length
       ? s(`Elle met en avant ${joinFr(uniqueTerms)}, ${uniqueTerms.length > 1 ? "des sujets sur lesquels" : "un sujet sur lequel"} j'ai déjà des réalisations concrètes.`, ["annonce"], "annonce")
       : s("Les missions décrites rejoignent ce que je pratique au quotidien en freelance.", ["exp.freelance"]),
@@ -151,7 +152,7 @@ export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, 
   return {
     variant,
     cv: {
-      title: offer.title.length <= 70 ? s(offer.title, ["annonce"], "annonce") : s(VARIANT_TITLES[variant], [], "liaison"),
+      title: title.length <= 70 ? s(title, ["annonce"], "annonce") : s(VARIANT_TITLES[variant], [], "liaison"),
       summary: SUMMARY[variant].filter((x) => x.sources.every(valid)),
       skills,
       experiences,
@@ -159,10 +160,10 @@ export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, 
     },
     letter: { paragraphs: [need, proofs.length ? proofs : [s("Mes réalisations détaillées figurent dans mon CV.", [], "liaison")], bridge, closing] },
     email: {
-      subject: `${offer.freelance ? "Proposition" : "Candidature"} : ${offer.title}`,
+      subject: `${offer.freelance ? "Proposition" : "Candidature"} : ${title}`,
       body: [
         s("Bonjour,", [], "liaison"),
-        s(offer.freelance ? `Je vous adresse ma proposition pour la mission « ${offer.title} ».` : `Je vous adresse ma candidature pour le poste de ${offer.title}.`, ["annonce"], "annonce"),
+        s(offer.freelance ? `Je vous adresse ma proposition pour la mission « ${title} ».` : `Je vous adresse ma candidature pour le poste de ${title}.`, ["annonce"], "annonce"),
         s("Vous trouverez ci-joint mon CV et ma lettre.", [], "liaison"),
         s("Je reste à votre disposition pour en parler.", [], "liaison"),
       ],

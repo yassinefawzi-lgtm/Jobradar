@@ -12,6 +12,10 @@ identite:
   telephone: 06 27 35 38 84
   site: yassinefawzi.fr
   linkedin: linkedin.com/in/yassine-fawzi
+  github: github.com/yassinefawzi-lgtm
+  # Mention en couleur après l'intitulé du CV (modèle du 25/11/2026)
+  specialites: { growth: "spécialisé IA", autres: "outils métiers, prototypes, workflows" }
+  interets: [triathlon, badminton, cuisine, e-sport]
   langues:
     - { langue: Anglais, niveau: très bon niveau, statut: valide }
 
@@ -104,21 +108,50 @@ experiences:
     statut: valide
     realisations: []
 
+# Bandeau de chiffres du CV : chaque chiffre renvoie au fait qui le prouve.
+chiffres:
+  - { valeur: "10 000", legende: "contacts B2B constitués et enrichis par scraping", preuve: real.base-10k }
+  - { valeur: "-50%", legende: "de temps de rédaction grâce à un outil sur mesure", preuve: real.outil-restructuring }
+  - { valeur: "4", legende: "outils et sites livrés avec l'IA (Claude Code)", preuve: comp.ia }
+
+# titre et periode : en-tête du projet sur le CV.
 projets_personnels:
+  - id: proj.repriseos
+    titre: RepriseOS · logiciel pour avocats
+    periode: "2026"
+    source: cv_2026-11-25
+    texte: "Veille quotidienne des annonces légales (API BODACC), score expliqué, brief du matin par e-mail, offres de reprise générées au format Word. Construit avec Claude Code, en test chez un avocat."
+    lettre: "J'ai conçu RepriseOS, un logiciel pour avocats en restructuring construit avec Claude Code et en test chez un avocat : il suit chaque jour les annonces légales et prépare les offres de reprise."
+    familles: [A, B, C, D, F]
+    statut: valide
   - id: proj.veille-emploi
+    titre: JobRadar · veille d'emploi automatisée
+    periode: "2026"
     texte: "Outil personnel de veille d'offres d'emploi (recherches, fusion des doublons, classement selon mes critères avec justification) ; test réel autour de Rouen en octobre 2026 : 6 offres retenues sur 49."
     lettre: "J'ai construit mon propre outil de veille d'offres d'emploi, qui fusionne les doublons et classe les offres selon des critères explicites."
     familles: [B, C, E, F]
     statut: valide
   - id: proj.loyer
-    texte: "« Rends-moi mon loyer » : simulateur en ligne de l'encadrement des loyers (données publiques, Géoplateforme IGN, Next.js), avec courrier pré-rempli."
+    titre: « Rends-moi mon loyer » · simulateur en ligne
+    periode: "2026"
+    texte: "Simulateur de l'encadrement des loyers (données publiques, Géoplateforme IGN, Next.js), avec courrier pré-rempli."
     lettre: "J'ai réalisé « Rends-moi mon loyer », un simulateur en ligne de l'encadrement des loyers construit sur des données publiques."
     familles: [C, E]
     statut: valide
   - id: proj.site
-    texte: "yassinefawzi.fr : site personnel en Next.js hébergé sur Cloudflare ; contenus et structure par moi, code écrit avec l'aide d'une IA."
+    titre: yassinefawzi.fr · site personnel
+    periode: "2026"
+    texte: "Site en Next.js hébergé sur Cloudflare ; contenus et structure par moi, code écrit avec l'aide d'une IA."
     lettre: "J'ai conçu mon site yassinefawzi.fr (contenus et structure), dont le code a été écrit avec l'aide d'une IA."
     familles: [A]
+    statut: valide
+  - id: proj.chef-faouz
+    titre: Chef Faouz · site de réservation
+    periode: "2026"
+    source: cv_2026-11-25
+    texte: "Site d'un chef de cuisine marocaine à Caen : ateliers et bons cadeaux, formulaires protégés des robots et reliés à n8n (Astro, Cloudflare Workers)."
+    lettre: "J'ai réalisé le site d'un chef de cuisine à Caen, dont les demandes arrivent directement dans n8n."
+    familles: [A, B]
     statut: valide
 
 competences:
@@ -126,9 +159,10 @@ competences:
   - { id: comp.prospection, nom: "Prospection B2B", outils: [LinkedIn Sales Navigator, Lemlist, Waalaxy, LaGrowthMachine, cold emailing], preuves: [real.prospection-cse], statut: valide }
   - { id: comp.data, nom: "Scraping et enrichissement de données", outils: [PhantomBuster, Octoparse, Lusha, Dropcontact], preuves: [real.base-10k], statut: valide }
   - { id: comp.seo, nom: "SEO et contenu", outils: [rédaction SEO, copywriting, landing pages, WordPress, Webflow], preuves: [real.seo-7], statut: valide }
-  - { id: comp.automatisation, nom: "Automatisation", outils: [Make, Zapier, Google Sheets, API Pappers, IA générative, web apps sur mesure], preuves: [real.outil-restructuring, real.wedding-app], statut: valide }
+  - { id: comp.automatisation, nom: "Automatisation", outils: [Make, Zapier, Google Sheets, API Pappers, web apps sur mesure], preuves: [real.outil-restructuring, real.wedding-app], statut: valide }
+  - { id: comp.ia, nom: "IA générative", outils: [Claude Code, Claude, ChatGPT, Gemini, Higgsfield], preuves: [proj.repriseos, proj.veille-emploi, proj.loyer, proj.chef-faouz], source: cv_2026-11-25, statut: valide }
   - { id: comp.analyse-besoins, nom: "Analyse de besoins et gestion de projet", preuves: [real.enedis, real.alternants, real.outil-restructuring], statut: valide }
   # Confirmées par Yassine le 2026-11-17 (pas de réalisation documentée pour l'instant ; à compléter).
-  - { id: comp.n8n, nom: n8n, preuves: [], source: declaration_yassine_2026-11-17, statut: valide }
+  - { id: comp.n8n, nom: n8n, preuves: [proj.chef-faouz], source: declaration_yassine_2026-11-17, statut: valide }
   - { id: comp.crm, nom: CRM, preuves: [], source: declaration_yassine_2026-11-17, statut: valide }
   - { id: comp.hubspot, nom: HubSpot, preuves: [], source: declaration_yassine_2026-11-17, statut: valide }

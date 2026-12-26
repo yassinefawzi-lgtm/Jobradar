@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { aiToPack, buildUserPrompt, type AiPack } from "../src/lib/apply/ai";
 import { chooseVariant, generatePack, type OfferInput, offerText, preferencesText } from "../src/lib/apply/generate";
-import { letterText, packSchema, type Pack } from "../src/lib/apply/pack";
-import { pdfFileName, renderCv, renderLetter } from "../src/lib/apply/pdf";
+import { cleanTitle, letterText, packSchema, type Pack, VARIANTS } from "../src/lib/apply/pack";
+import { pageCount, pdfFileName, renderCv, renderLetter } from "../src/lib/apply/pdf";
 import { numbersIn, validatePack, validateSentence } from "../src/lib/apply/validate";
 import { costEur } from "../src/lib/ai/claude";
-import { factIndex, flattenFacts, parseFactsYaml } from "../src/lib/profile/facts";
+import { factIndex, flattenFacts, parseFactsYaml, readFactsFile } from "../src/lib/profile/facts";
 import { DEFAULT_PREFERENCES } from "../src/lib/scoring/preferences";
 
 const source = readFileSync(new URL("../profile/facts.yaml", import.meta.url), "utf8");
@@ -154,8 +154,27 @@ describe("PDF", () => {
     assert.equal(letter.subarray(0, 4).toString(), "%PDF");
     assert.ok(cv.length > 2000);
     // Le CV tient sur une seule page A4
-    const pages = cv.toString("latin1").match(/\/Type\s*\/Page(?!s)/g) ?? [];
-    assert.equal(pages.length, 1);
+    assert.equal(pageCount(cv), 1);
+    assert.equal(pageCount(letter), 1);
+  });
+  it("le CV tient sur une page pour chaque variante, même avec un contenu long", async () => {
+    for (const variant of VARIANTS) {
+      const p = generatePack(offer, facts, index, DEFAULT_PREFERENCES, { variant });
+      p.cv.title.text = "Responsable marketing digital et automatisation des processus commerciaux";
+      p.cv.experiences[0].bullets.push(...p.cv.experiences[0].bullets.slice(0, 1));
+      assert.equal(pageCount(await renderCv(p, facts)), 1, variant);
+    }
+  });
+  it("les chiffres du bandeau renvoient à un fait validé", () => {
+    for (const c of facts.chiffres) assert.equal(index.get(c.preuve)?.valid, true, c.valeur);
+    const broken = parseFactsYaml(readFactsFile().replace("preuve: real.base-10k }", "preuve: real.inconnu }"));
+    assert.match((broken.errors ?? []).join(" "), /preuve inconnue/);
+  });
+  it("retire la mention H/F de l'intitulé, et rien d'autre", () => {
+    assert.equal(cleanTitle("Chargé de marketing (H/F)"), "Chargé de marketing");
+    assert.equal(cleanTitle("Chef de projet CRM - F/H/X"), "Chef de projet CRM");
+    assert.equal(cleanTitle("Traffic Manager h/f Rouen"), "Traffic Manager Rouen");
+    assert.equal(cleanTitle("Chef de projet SEO/GEO"), "Chef de projet SEO/GEO");
   });
   it("nom de fichier propre", () => {
     assert.equal(pdfFileName("CV", "Société Générale & Cie"), "CV_Yassine_Fawzi_Societe_Generale_Cie.pdf");

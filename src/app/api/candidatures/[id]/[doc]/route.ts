@@ -32,11 +32,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
   const snapshotFacts = sent && app.sent_snapshot?.factsYaml ? parseFactsYaml(app.sent_snapshot.factsYaml).facts : null;
   const facts = snapshotFacts ?? (await loadProfile(sql)).facts;
-  const buffer = doc === "cv" ? await renderCv(pack, facts) : await renderLetter(pack, facts, job.company, job.title, sent ? new Date(app.sent_snapshot!.sentAt) : new Date());
+  const buffer = doc === "cv" ? await renderCv(pack, facts) : await renderLetter(pack, facts, job.company, job.title, sent ? new Date(app.sent_snapshot!.sentAt) : new Date(), job.contract === "FREELANCE");
   return new Response(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${pdfFileName(doc === "cv" ? "CV" : "Lettre", job.company)}"`,
+      "Content-Disposition": `attachment; filename="${pdfFileName(doc === "cv" ? "CV" : "Lettre", job.company)}"`,
       "Cache-Control": "no-store",
     },
   });
