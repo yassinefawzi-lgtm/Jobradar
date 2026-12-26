@@ -92,7 +92,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {job.description_partial && <p className="mt-1 text-sm text-warn">Extrait seulement : ouvre l&apos;annonce d&apos;origine pour le texte complet.</p>}
             <div className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed text-text-2">{job.description ?? "Description non fournie par l'e-mail d'alerte. Ouvre l'annonce d'origine pour la lire."}</div>
             {(!job.description || job.description_partial) && (
-              <form action={mutateJob} className="mt-4 space-y-2 border-t border-border pt-4">
+              <form action={mutateJob} className="mt-4 space-y-2 border-t border-line pt-4">
                 <input type="hidden" name="id" value={job.id} />
                 <input type="hidden" name="action" value="describe" />
                 <input type="hidden" name="redirect" value={here} />
