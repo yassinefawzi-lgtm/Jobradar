@@ -121,6 +121,8 @@ describe("e-mails d'alerte : Apec, LinkedIn, France Travail, suggestion Indeed (
     const [b] = one("Media Buyer - FREELANCE - Télétravail\nEXEMPLE\nTélétravail\nSalaire: 50 000 € par mois\nType de poste: Indépendant / freelance, Temps partiel\nEnvironnement de travail: Télétravail");
     const n = normalizeJob(b, { rouenRadiusKm: 30, caenRadiusKm: 25 });
     assert.deepEqual([b.city, b.salaryRaw, n.contract, n.remote, n.zone], [null, "50 000 € par mois", "FREELANCE", "total", "teletravail"]);
+    const [c] = one("Business Developer (H/F)\nEXEMPLE\n76000 Rouen\nSalaire: À partir de 30 000 € par an\nType de poste: Temps plein, CDI\nEnvironnement de travail: En présentiel\n\nAvantages:\n  - Prise en charge du transport quotidien\n  - RTT");
+    assert.deepEqual([c.title, c.company, c.city, c.postalCode, c.remoteRaw], ["Business Developer (H/F)", "EXEMPLE", "Rouen", "76000", "En présentiel"]);
     assert.deepEqual(one("Titre seul\nLieu ou entreprise ?"), []); // ambigu : e-mail conservé, rien d'inventé
   });
   it("aucune date de publication inventée quand l'e-mail n'en donne pas", () => {

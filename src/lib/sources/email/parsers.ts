@@ -346,17 +346,21 @@ export function parseIndeedMatchText(mail: AlertEmail): RawJob[] {
   const linkAt = lines.findIndex((l) => /^voir l['’]emploi\s*:/i.test(l));
   if (linkAt < 1) return [];
   const url = [lines[linkAt], lines[linkAt + 1] ?? ""].join(" ").match(/https:\/\/[\w.-]*indeed\.com\/\S+/)?.[0];
-  let end = linkAt - 1;
-  while (end >= 0 && !lines[end]) end--;
-  let start = end;
-  while (start > 0 && lines[start - 1]) start--;
-  const block = lines.slice(start, end + 1);
+  // Des blocs annexes (« Avantages: » suivi d'une liste) peuvent s'intercaler avant le lien.
+  const block = lines
+    .slice(0, linkAt)
+    .join("\n")
+    .split(/\n{2,}/)
+    .map((b) => b.split("\n").filter(Boolean))
+    .filter((b) => b.length && !/:$/.test(b[0]))
+    .at(-1) ?? [];
   const field = (name: RegExp) => block.slice(1).find((l) => name.test(l))?.replace(/^[^:]*:\s*/, "") ?? null;
   const head = block.slice(1).filter((l) => !/^(salaire|type de poste|environnement de travail|horaires?|avantages)\b[^:]*:/i.test(l));
   // Sans entreprise ET lieu identifiables, on préfère conserver l'e-mail que deviner.
   if (!url || !block[0] || head.length !== 2) return [];
   const [company, placeRaw] = head;
-  const place = splitPlace(placeRaw);
+  const zip = placeRaw.match(/^(\d{5})\s+(.+)$/);
+  const place = zip ? { city: zip[2], dept: zip[1] } : splitPlace(placeRaw);
   const job = baseJob("indeed", `mail-${hash(`${block[0]}|${company}|${place.city}`)}`, url, block[0]);
   job.company = company;
   job.city = place.city;
@@ -364,7 +368,7 @@ export function parseIndeedMatchText(mail: AlertEmail): RawJob[] {
   job.salaryRaw = field(/^salaire/i);
   job.contractRaw = field(/^type de poste/i);
   job.remoteRaw = field(/^environnement de travail/i);
-  applyIndeedPlace(job, placeRaw);
+  if (!zip) applyIndeedPlace(job, placeRaw);
   job.extra = { fromEmail: true, departement: place.dept };
   return [job];
 }
