@@ -52,6 +52,9 @@ pnpm dev                          # http://localhost:3200
 
 `SESSION_SECRET` : 32 caractères aléatoires minimum, par exemple `openssl rand -hex 32`.
 
+Les fonctions Vercel tournent à Dublin (`regions` dans `vercel.json`), dans la même région que la base Supabase (eu-west-1) :
+si la base change de région, change aussi ce réglage.
+
 ## Mise en service de la collecte automatique (phase 4)
 
 1. **Gmail** (pour lire les alertes et envoyer le résumé) : active la validation en deux étapes de ton compte Google,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import postgres from "postgres";
 import { readFile, readdir } from "node:fs/promises";
-import { applyMutation, dashboard, getJob, listJobs, countBySource } from "../src/lib/db/jobs";
+import { applyMutation, dashboard, getJob, listJobs, countBySource, countJobs } from "../src/lib/db/jobs";
 import { type AiCaller, board, dueFollowUps, followUp, getApplication, markApplied, prepareApplication, savePackEdits } from "../src/lib/apply/service";
 import { loadDedupeIndex, refreshAvailability, upsertJob } from "../src/lib/db/repo";
 import { findDuplicate } from "../src/lib/dedupe/dedupe";
@@ -134,6 +134,35 @@ describe("base de données", { skip: !url && "TEST_DATABASE_URL non défini" }, 
     const d = await dashboard(sql);
     assert.ok(d.counts.new_today >= 1);
     assert.ok(d.top.length >= 1);
+  });
+
+  it("onglets : une mission freelance n'apparaît que dans Freelance, jamais dans Offres ni Aujourd'hui", async () => {
+    const m = await save(sql, raw({ source: "indeed", sourceJobId: "f1", url: "https://fr.indeed.com/f1", title: "Chef de projet CRM HubSpot freelance", company: "Mission fictive", contractRaw: "Indépendant / freelance", salaryStructured: null, salaryRaw: "450 € par jour" }));
+    const has = (rows: { id: string }[]) => rows.some((j) => j.id === m.jobId);
+    assert.ok(has(await listJobs(sql, { track: "freelance" })));
+    assert.ok(!has(await listJobs(sql, {})));
+    assert.ok((await listJobs(sql, { track: "freelance" })).every((j) => j.contract === "FREELANCE"));
+    assert.equal(await countJobs(sql, { track: "freelance" }), (await listJobs(sql, { track: "freelance" })).length);
+    const d = await dashboard(sql);
+    assert.ok(!has(d.top) && !has(d.queue));
+    assert.equal(d.counts.freelance, 1);
+    const { application, validation } = await prepareApplication(sql, m.jobId, { useAi: false });
+    assert.ok(validation.ok, JSON.stringify(validation.issues));
+    assert.match(application.pack.email.subject, /^Proposition/);
+    assert.doesNotMatch(application.pack.answers.salary.text, /brut|\d/);
+  });
+
+  it("tri : la file ne répète pas le top 3, « Plus tard » en sort, l'annulation restaure l'offre", async () => {
+    const d = await dashboard(sql);
+    const top = d.top.map((j) => j.id);
+    assert.ok(d.queue.every((j) => !top.includes(j.id)));
+    const id = d.top[0].id;
+    const before = d.top[0].status;
+    await applyMutation(sql, { action: "later", id });
+    assert.ok(!(await dashboard(sql)).top.some((j) => j.id === id));
+    assert.ok((await listJobs(sql, { status: "plus_tard" })).some((j) => j.id === id));
+    await applyMutation(sql, { action: "status", id, status: before });
+    assert.ok((await dashboard(sql)).top.some((j) => j.id === id));
   });
 
   it("offre enregistrée avec le titre seul : complétée par un e-mail mieux lu, sans écraser l'existant", async () => {

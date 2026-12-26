@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { applied, preparePack, savePack } from "@/app/actions";
+import { applied, preparePack } from "@/app/actions";
 import { CopyButton } from "@/components/copy-button";
+import { PackEditor } from "@/components/pack-editor";
+import { SubmitButton } from "@/components/submit-button";
 import { Chip } from "@/components/ui";
 import { type Pack, type Sentence, VARIANT_LABELS, VARIANTS, letterText, wordCount } from "@/lib/apply/pack";
 import { aiStatus, getApplication, loadProfile, validationFor } from "@/lib/apply/service";
@@ -49,6 +51,7 @@ export default async function ApplicationPage({
   const pack = app.pack;
   const facts = profile.index;
   const errorsCount = v.issues.filter((i) => i.level === "erreur").length;
+  const problems = (prefix: string) => v.issues.filter((i) => i.level === "erreur" && i.path?.startsWith(prefix)).length;
   const mail = `${pack.email.body.map((s) => s.text).join("\n")}`;
   const mailto = `mailto:?subject=${encodeURIComponent(pack.email.subject)}&body=${encodeURIComponent(mail)}`;
 
@@ -70,26 +73,71 @@ export default async function ApplicationPage({
       </header>
 
       {q.erreur && <p className="card border-bad p-3 text-sm text-bad">{q.erreur}</p>}
-      {q.enregistre && <p className="text-sm text-good">Modifications enregistrées.</p>}
       {q.envoye && <p className="card p-3 text-sm text-good">Candidature enregistrée comme envoyée. Relance prévue dans 7 jours.</p>}
 
-      <section className={`card p-4 ${v.ok ? "" : "border-bad"}`} aria-live="polite">
+      <div className="text-sm" aria-live="polite">
         {v.ok ? (
-          <p className="font-medium text-good">Contrôle anti-invention : toutes les phrases sont rattachées à tes faits.</p>
+          <p className="text-good">{q.enregistre ? "Enregistré. " : ""}Prêt à envoyer : chaque phrase est rattachée à un fait de ton profil.</p>
         ) : (
-          <p className="font-medium text-bad">
-            Contrôle anti-invention : {errorsCount} problème(s). Corrige les phrases surlignées ou valide-les explicitement. Export bloqué en attendant.
+          <p className="card border-bad p-3 text-bad">
+            {errorsCount} phrase{errorsCount > 1 ? "s" : ""} à corriger ou à confirmer (surlignée{errorsCount > 1 ? "s" : ""} ci-dessous). Les PDF sont bloqués en attendant.
           </p>
         )}
         {v.issues.filter((i) => i.level === "alerte").map((i, k) => (
-          <p key={k} className="text-sm text-warn">
+          <p key={k} className="text-warn">
             {i.message}
           </p>
         ))}
-      </section>
+      </div>
 
-      <section className="card space-y-3 p-4">
-        <h2 className="font-semibold">Envoyer</h2>
+      <PackEditor
+        id={id}
+        tabs={[
+          { id: "lettre", label: "Lettre", problems: problems("letter."), content: <>
+            {pack.letter.paragraphs.map((p, i) => (
+              <div key={i} className="space-y-2 border-l-2 border-line pl-3">
+                {p.map((s, j) => (
+                  <SentenceField key={j} path={`letter.paragraphs.${i}.${j}`} s={s} issues={v.byPath[`letter.paragraphs.${i}.${j}`]} facts={facts} />
+                ))}
+              </div>
+            ))}
+          </> },
+          { id: "cv", label: "CV", problems: problems("cv."), content: <>
+            <SentenceField path="cv.title" s={pack.cv.title} issues={v.byPath["cv.title"]} facts={facts} label="Intitulé visé" />
+            {pack.cv.summary.map((s, i) => (
+              <SentenceField key={i} path={`cv.summary.${i}`} s={s} issues={v.byPath[`cv.summary.${i}`]} facts={facts} label={i === 0 ? "Accroche" : undefined} />
+            ))}
+            {pack.cv.experiences.map((e, i) => (
+              <div key={e.factId} className="space-y-2">
+                <h3 className="text-sm font-medium">{facts.get(e.factId)?.label ?? e.factId}</h3>
+                {e.bullets.map((s, j) => (
+                  <SentenceField key={j} path={`cv.experiences.${i}.bullets.${j}`} s={s} issues={v.byPath[`cv.experiences.${i}.bullets.${j}`]} facts={facts} />
+                ))}
+              </div>
+            ))}
+            {pack.cv.projects.length > 0 && <h3 className="text-sm font-medium">Projets personnels</h3>}
+            {pack.cv.projects.map((s, i) => (
+              <SentenceField key={i} path={`cv.projects.${i}`} s={s} issues={v.byPath[`cv.projects.${i}`]} facts={facts} />
+            ))}
+            <p className="text-sm text-text-2">Compétences (ordre) : {pack.cv.skills.join(" · ")}</p>
+          </> },
+          { id: "email", label: "E-mail", problems: problems("email."), content: <>
+            <label className="block text-sm" htmlFor="emailSubject">
+              Objet
+            </label>
+            <input id="emailSubject" name="emailSubject" defaultValue={pack.email.subject} className="field" maxLength={200} />
+            {pack.email.body.map((s, i) => (
+              <SentenceField key={i} path={`email.body.${i}`} s={s} issues={v.byPath[`email.body.${i}`]} facts={facts} />
+            ))}
+          </> },
+          { id: "reponses", label: "Réponses types", problems: problems("answers."), content: <>
+            <SentenceField path="answers.salary" s={pack.answers.salary} issues={v.byPath["answers.salary"]} facts={facts} label={job.contract === "FREELANCE" ? "Tarif" : "Prétentions salariales"} />
+            <SentenceField path="answers.availability" s={pack.answers.availability} issues={v.byPath["answers.availability"]} facts={facts} label="Disponibilité" />
+            <SentenceField path="answers.why" s={pack.answers.why} issues={v.byPath["answers.why"]} facts={facts} label={job.contract === "FREELANCE" ? "Pourquoi cette mission (300 caractères)" : "Pourquoi ce poste (300 caractères)"} />
+          </> },
+        ]}
+        send={
+          <div className="card space-y-3 p-4">
         <div className="flex flex-wrap gap-2">
           {offerUrl && (
             <a href={offerUrl} target="_blank" rel="noopener noreferrer" className="btn">
@@ -126,9 +174,9 @@ export default async function ApplicationPage({
             <option value="email">E-mail</option>
             <option value="autre">Autre</option>
           </select>
-          <button className="btn btn-primary" disabled={!v.ok}>
+          <SubmitButton disabled={!v.ok} pendingLabel="Enregistrement…">
             J&apos;ai postulé
-          </button>
+          </SubmitButton>
         </form>
         {app.sent_snapshot && (
           <p className="text-sm text-text-2">
@@ -142,12 +190,12 @@ export default async function ApplicationPage({
             </a>
           </p>
         )}
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <aside className="space-y-3">
-          <details className="card p-4" open>
-            <summary className="cursor-pointer font-semibold">Annonce</summary>
+          </div>
+        }
+        side={
+          <>
+          <details className="card p-4">
+            <summary className="cursor-pointer font-semibold">Relire l&apos;annonce</summary>
             <div className="mt-2 max-h-[60vh] overflow-auto whitespace-pre-line text-sm text-text-2">{job.description ?? "Description non disponible."}</div>
           </details>
           <section className="card p-4">
@@ -164,65 +212,9 @@ export default async function ApplicationPage({
           </section>
           <GenerateForm id={id} aiConfigured={ai.configured} current={pack.variant} regenerate />
           <AiBudget ai={ai} />
-        </aside>
-
-        <form action={savePack} className="space-y-5">
-          <input type="hidden" name="id" value={id} />
-          <section className="card space-y-3 p-4">
-            <h2 className="font-semibold">CV</h2>
-            <SentenceField path="cv.title" s={pack.cv.title} issues={v.byPath["cv.title"]} facts={facts} label="Intitulé visé" />
-            {pack.cv.summary.map((s, i) => (
-              <SentenceField key={i} path={`cv.summary.${i}`} s={s} issues={v.byPath[`cv.summary.${i}`]} facts={facts} label={i === 0 ? "Accroche" : undefined} />
-            ))}
-            {pack.cv.experiences.map((e, i) => (
-              <div key={e.factId} className="space-y-2">
-                <h3 className="text-sm font-medium">{facts.get(e.factId)?.label ?? e.factId}</h3>
-                {e.bullets.map((s, j) => (
-                  <SentenceField key={j} path={`cv.experiences.${i}.bullets.${j}`} s={s} issues={v.byPath[`cv.experiences.${i}.bullets.${j}`]} facts={facts} />
-                ))}
-              </div>
-            ))}
-            {pack.cv.projects.length > 0 && <h3 className="text-sm font-medium">Projets personnels</h3>}
-            {pack.cv.projects.map((s, i) => (
-              <SentenceField key={i} path={`cv.projects.${i}`} s={s} issues={v.byPath[`cv.projects.${i}`]} facts={facts} />
-            ))}
-            <p className="text-sm text-text-2">Compétences (ordre) : {pack.cv.skills.join(" · ")}</p>
-          </section>
-
-          <section className="card space-y-3 p-4">
-            <h2 className="font-semibold">Lettre de motivation</h2>
-            {pack.letter.paragraphs.map((p, i) => (
-              <div key={i} className="space-y-2 border-l-2 border-line pl-3">
-                {p.map((s, j) => (
-                  <SentenceField key={j} path={`letter.paragraphs.${i}.${j}`} s={s} issues={v.byPath[`letter.paragraphs.${i}.${j}`]} facts={facts} />
-                ))}
-              </div>
-            ))}
-          </section>
-
-          <section className="card space-y-3 p-4">
-            <h2 className="font-semibold">E-mail d&apos;accompagnement</h2>
-            <label className="block text-sm" htmlFor="emailSubject">
-              Objet
-            </label>
-            <input id="emailSubject" name="emailSubject" defaultValue={pack.email.subject} className="field" maxLength={200} />
-            {pack.email.body.map((s, i) => (
-              <SentenceField key={i} path={`email.body.${i}`} s={s} issues={v.byPath[`email.body.${i}`]} facts={facts} />
-            ))}
-          </section>
-
-          <section className="card space-y-3 p-4">
-            <h2 className="font-semibold">Réponses types pour les formulaires</h2>
-            <SentenceField path="answers.salary" s={pack.answers.salary} issues={v.byPath["answers.salary"]} facts={facts} label="Prétentions salariales" />
-            <SentenceField path="answers.availability" s={pack.answers.availability} issues={v.byPath["answers.availability"]} facts={facts} label="Disponibilité" />
-            <SentenceField path="answers.why" s={pack.answers.why} issues={v.byPath["answers.why"]} facts={facts} label="Pourquoi ce poste (300 caractères)" />
-          </section>
-
-          <div className="sticky bottom-20 z-10 sm:bottom-4">
-            <button className="btn btn-primary w-full shadow-lg">Enregistrer et revérifier</button>
-          </div>
-        </form>
-      </div>
+          </>
+        }
+      />
     </main>
   );
 }
@@ -274,7 +266,7 @@ function GenerateForm({ id, aiConfigured, current, regenerate }: { id: string; a
   return (
     <form action={preparePack} className="card space-y-3 p-4">
       <input type="hidden" name="id" value={id} />
-      <h2 className="font-semibold">{regenerate ? "Régénérer" : "Générer le pack"}</h2>
+      <h2 className="font-semibold">{regenerate ? "Repartir d'une autre version" : "Générer le pack"}</h2>
       <label className="block text-sm" htmlFor={`variant-${id}`}>
         Variante de CV
       </label>
@@ -291,7 +283,9 @@ function GenerateForm({ id, aiConfigured, current, regenerate }: { id: string; a
         {!aiConfigured && " (clé API non configurée)"}
       </label>
       {regenerate && <p className="text-xs text-warn">Régénérer remplace le brouillon et tes modifications. Une candidature déjà envoyée garde sa copie figée.</p>}
-      <button className="btn btn-primary w-full">{regenerate ? "Régénérer" : "Générer"}</button>
+      <SubmitButton className={`btn w-full ${regenerate ? "" : "btn-primary"}`} pendingLabel="Rédaction…">
+        {regenerate ? "Régénérer" : "Générer"}
+      </SubmitButton>
     </form>
   );
 }

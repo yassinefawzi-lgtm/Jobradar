@@ -10,6 +10,8 @@ export interface OfferInput {
   company: string | null;
   description: string | null;
   family: Family | null;
+  /** Mission freelance : on répond par une proposition, pas par une candidature salariée. */
+  freelance?: boolean;
 }
 
 export function offerText(o: OfferInput): string {
@@ -130,7 +132,7 @@ export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, 
   const uniqueTerms = [...new Set(covered.map((c) => TOPIC_PHRASES[c.requirement]))].slice(0, 3);
   const where = offer.company ? ` chez ${offer.company}` : "";
   const need: Sentence[] = [
-    s(`Votre annonce pour le poste de ${offer.title}${where} a retenu mon attention.`, ["annonce"], "annonce"),
+    s(offer.freelance ? `Votre mission « ${offer.title} »${where} a retenu mon attention.` : `Votre annonce pour le poste de ${offer.title}${where} a retenu mon attention.`, ["annonce"], "annonce"),
     uniqueTerms.length
       ? s(`Elle met en avant ${joinFr(uniqueTerms)}, ${uniqueTerms.length > 1 ? "des sujets sur lesquels" : "un sujet sur lequel"} j'ai déjà des réalisations concrètes.`, ["annonce"], "annonce")
       : s("Les missions décrites rejoignent ce que je pratique au quotidien en freelance.", ["exp.freelance"]),
@@ -157,18 +159,19 @@ export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, 
     },
     letter: { paragraphs: [need, proofs.length ? proofs : [s("Mes réalisations détaillées figurent dans mon CV.", [], "liaison")], bridge, closing] },
     email: {
-      subject: `Candidature : ${offer.title}`,
+      subject: `${offer.freelance ? "Proposition" : "Candidature"} : ${offer.title}`,
       body: [
         s("Bonjour,", [], "liaison"),
-        s(`Je vous adresse ma candidature pour le poste de ${offer.title}.`, ["annonce"], "annonce"),
-        s("Vous trouverez ci-joint mon CV et ma lettre de motivation.", [], "liaison"),
+        s(offer.freelance ? `Je vous adresse ma proposition pour la mission « ${offer.title} ».` : `Je vous adresse ma candidature pour le poste de ${offer.title}.`, ["annonce"], "annonce"),
+        s("Vous trouverez ci-joint mon CV et ma lettre.", [], "liaison"),
         s("Je reste à votre disposition pour en parler.", [], "liaison"),
       ],
     },
     answers: {
-      salary: s(salaryText, ["preferences"]),
+      // Aucun tarif journalier n'est enregistré dans le profil : on ne l'invente pas.
+      salary: offer.freelance ? s("Tarif : à préciser selon le périmètre et la durée de la mission.", [], "liaison") : s(salaryText, ["preferences"]),
       availability: s("Disponibilité : à préciser.", [], "liaison"),
-      why: s(proofs[0] ? `Ce poste correspond à ce que je fais déjà : ${lowerFirst(proofs[0].text)}`.slice(0, 300) : "Ce poste correspond à mon expérience en freelance.", proofs[0]?.sources ?? ["exp.freelance"]),
+      why: s(proofs[0] ? `${offer.freelance ? "Cette mission" : "Ce poste"} correspond à ce que je fais déjà : ${lowerFirst(proofs[0].text)}`.slice(0, 300) : `${offer.freelance ? "Cette mission" : "Ce poste"} correspond à mon expérience en freelance.`, proofs[0]?.sources ?? ["exp.freelance"]),
     },
     coverage: coverage(offerF, flat),
   };

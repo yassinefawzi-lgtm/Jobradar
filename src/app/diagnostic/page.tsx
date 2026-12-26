@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { SubmitButton } from "@/components/submit-button";
 import { Chip } from "@/components/ui";
 import { db } from "@/lib/db/client";
-import { dashboard, syncHistory } from "@/lib/db/jobs";
+import { sourceStatus, syncHistory } from "@/lib/db/jobs";
 import { dateTime, SOURCE_LABELS } from "@/lib/format";
 import { defaultConnectors } from "@/lib/sync/run";
 import { dispatchConfigured } from "@/lib/sync/dispatch";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function DiagnosticPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { lancement } = await searchParams;
   const sql = db();
-  const [{ sources }, runs] = await Promise.all([dashboard(sql), syncHistory(sql)]);
+  const [sources, runs] = await Promise.all([sourceStatus(sql), syncHistory(sql)]);
   const connectors = defaultConnectors();
 
   return (
@@ -43,12 +44,12 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
           );
         })}
         <div className="card space-y-2 p-4 text-sm">
-          <p>Collecte automatique tous les jours vers 7 h 30 (heure de Paris), par GitHub Actions.</p>
+          <p>Collecte automatique une fois par jour. Prévue vers 7 h 30, elle part souvent plus tard : GitHub retarde ses tâches planifiées.</p>
           {lancement === "ok" && <p className="text-good">Synchro lancée. Résultat dans quelques minutes dans l&apos;historique ci-dessous.</p>}
           {lancement?.startsWith("echec") && <p className="text-bad">Lancement refusé par GitHub ({lancement}). Vérifie GITHUB_DISPATCH_TOKEN.</p>}
           {dispatchConfigured() ? (
             <form action={triggerSync}>
-              <button className="btn btn-primary">Lancer une synchro maintenant</button>
+              <SubmitButton pendingLabel="Lancement…">Lancer une synchro maintenant</SubmitButton>
             </form>
           ) : (
             <p className="text-muted">Lancement manuel depuis l&apos;application : non configuré (GITHUB_DISPATCH_TOKEN). Possible depuis GitHub → Actions → Synchro → Run workflow.</p>

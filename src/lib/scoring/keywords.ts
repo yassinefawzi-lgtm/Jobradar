@@ -95,13 +95,24 @@ export const TRANSVERSAL_BODY: RegExp[] = [
 export const EXCLUDED_TITLES: { pattern: RegExp; reason: string }[] = [
   { pattern: /\b(merchandis|inventori|controleur de stock|employe (libre service|commercial)|hote(sse)? de caisse)/, reason: "Métier hors cible (magasin / inventaire)" },
   { pattern: /\b(negociat(eur|rice) immobilier|mandataire|agent (commercial )?immobilier|conseiller immobilier|commercial immobilier|independant immobilier)\b/, reason: "Trop commercial (immobilier)" },
-  { pattern: /\b(commercial|commerciale|vendeur|vendeuse|business developer|business developpeur|charge(e)? d affaires|technico commercial|attache(e)? commercial|teleconseill|televente|teleprospect|sales executive|account executive|ingenieur commercial|developpement commercial|chef de secteur|chef des ventes|directeur commercial|directrice commerciale|responsable commercial|responsable commerciale|ingenieur d affaires|business manager|key account|conseiller de vente|conseillere de vente|assistant commercial|assistante commerciale)\b/, reason: "Trop commercial" },
+  { pattern: /\b(commercial|commerciale|vendeur|vendeuse|business developer|business developpeur|charge(e)? d affaires|technico commercial|attache(e)? commercial|teleconseill\w*|televente|teleprospect\w*|sales executive|account executive|ingenieur commercial|developpement commercial|chef de secteur|chef des ventes|directeur commercial|directrice commerciale|responsable commercial|responsable commerciale|ingenieur d affaires|business manager|key account|conseiller de vente|conseillere de vente|assistant commercial|assistante commerciale)\b/, reason: "Trop commercial" },
   { pattern: /\b(developpeur|developer|dev (front|back|full)|ingenieur (logiciel|developpement|devops|systemes?)|devops|data engineer|data scientist|architecte (logiciel|si|cloud|technique)|administrateur (systemes?|reseaux?)|technicien)\b/, reason: "Trop technique" },
   { pattern: /\b(automaticien|endpoints?|helpdesk|support informatique|technicien|ingenieur (methodes|mecanique|electrique|electronique|process|procedes|production|qualite|travaux|etudes|structure|reseaux?|securite|systemes?|cybersecurite|iam|maintenance|calcul)|administrat(eur|rice) (?!crm|fonctionnel|des ventes)\w+)/, reason: "Trop technique" },
   { pattern: /\b(logistique|entrepot|cariste|desamiantage|demolition|btp|genie civil|conducteur de travaux|chef de chantier|gestionnaire de paie|paie|comptabilite|instrumentiste)\b/, reason: "Métier hors cible" },
   { pattern: /\b(infirmi|medecin|pharmacien|aide soignant|kinesitherapeute|sage femme|orthophoniste|psychologue)\b/, reason: "Fonction médicale réglementée" },
   { pattern: /\b(comptable|controleur de gestion|juriste|avocat|notaire|chauffeur|cariste|preparat(eur|rice) de commandes|magasinier|serveur|cuisinier)\b/, reason: "Métier hors cible" },
 ];
+
+/**
+ * Offres « indépendant » qui ne sont pas des missions : vente à la commission, prospection, mandats, franchises.
+ * S'ajoute à EXCLUDED_TITLES pour les seules offres freelance.
+ */
+export const EXCLUDED_FREELANCE_TITLES: { pattern: RegExp; reason: string }[] = [
+  { pattern: /\b(immobilier\w*|courti\w+|courtage|patrimoine|assurances?|conseill(er|ere) financi(er|ere)|mandataire)\b/, reason: "Mandat ou courtage, pas une mission" },
+  { pattern: /\b(setter|sdr|cold call\w*|closer|prospection|prospect(eur|rice)|prise de rendez vous|apporteur d affaires|ambassad(eur|rice)|partenaire commercial|vente)\b/, reason: "Prospection ou vente à la commission" },
+  { pattern: /\b(agence d interim|consultant(e)? en recrutement|bras droit des dirigeants)\b/, reason: "Franchise ou réseau, pas une mission" },
+];
+export const FRANCHISE_SIGNALS = /\b(franchis\w*|droit d entree|apport personnel)\b/;
 
 export const ENGINEER_TITLE = /\bingenieur\b/;
 export const SENIOR_TITLE = /\b(senior|sr|confirme|experimente|lead|head of|directeur|directrice|director|vp|chief|responsable (du |de |des )?(pole|departement|service))\b/;

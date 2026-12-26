@@ -104,7 +104,7 @@ export async function runSync(sql: postgres.Sql, opts: SyncOptions = {}): Promis
               job = { ...job, lat: point.lat, lon: point.lon, zone, distanceKm: distanceKm !== null ? Math.round(distanceKm * 10) / 10 : null };
             }
           }
-          const score = scoreJob({ ...job, firstSeenAt: new Date() }, prefs);
+          const score = scoreJob({ ...job, contractRaw: raw.contractRaw, firstSeenAt: new Date() }, prefs);
           const dup = findDuplicate(job, index);
           const outcome = await upsertJob(sql, job, score, dup?.id ?? null);
           if (outcome.kind === "nouvelle") {

@@ -32,10 +32,16 @@ export interface JobRow {
   is_favorite: boolean;
   ignore_reason: string | null;
   notes: string | null;
+  updated_at: Date;
   sources: { source: string; url: string }[];
 }
 
+/** Offre telle qu'affichée en liste : sans la description, lourde et inutile sur une carte. */
+export type JobListRow = Omit<JobRow, "description">;
+
 export const filtersSchema = z.object({
+  /** Onglet : missions freelance, ou emploi salarié (par défaut). */
+  track: z.enum(["emploi", "freelance"]).optional(),
   q: z.string().trim().max(100).optional(),
   minScore: z.coerce.number().int().min(0).max(100).optional(),
   contract: z.enum(["CDI", "CDD", "AUTRE"]).optional(),
@@ -72,9 +78,13 @@ export function parseFilters(params: Record<string, string | string[] | undefine
 const SOURCES_SUBQUERY = (sql: Sql) => sql`coalesce((select json_agg(json_build_object('source', s.source, 'url', s.url) order by s.first_seen_at)
   from job_sources s where s.job_id = j.id), '[]'::json) as sources`;
 
+const LIST_COLUMNS = (sql: Sql) => sql`j.id, j.title, j.company, j.city, j.postal_code, j.distance_km, j.zone, j.contract, j.contract_months, j.remote, j.salary,
+  j.description_partial, j.published_at, j.valid_through, j.first_seen_at, j.last_seen_at, j.availability, j.availability_checked_at, j.score, j.score_details,
+  j.status, j.is_read, j.is_favorite, j.ignore_reason, j.notes, j.updated_at, ${SOURCES_SUBQUERY(sql)}`;
+
 function jobConditions(sql: Sql, f: JobFilters) {
   const only = f.only ?? "toutes";
-  const conds = [sql`true`];
+  const conds = [f.track === "freelance" ? sql`j.contract = 'FREELANCE'` : sql`j.contract <> 'FREELANCE'`];
   // Offres expirées : masquées, sauf demande explicite ou filtre par statut (candidatures en cours).
   if (only === "expirees") conds.push(sql`j.availability = 'expiree'`);
   else if (!f.status) conds.push(sql`j.availability <> 'expiree'`);
@@ -108,7 +118,12 @@ export async function countBySource(sql: Sql, f: JobFilters): Promise<{ source: 
     from jobs j join job_sources s on s.job_id = j.id where ${jobConditions(sql, { ...f, source: undefined })} group by 1 order by 2 desc`;
 }
 
-export async function listJobs(sql: Sql, f: JobFilters, limit = 200): Promise<JobRow[]> {
+export async function countJobs(sql: Sql, f: JobFilters): Promise<number> {
+  const [r] = await sql<{ n: number }[]>`select count(*)::int as n from jobs j where ${jobConditions(sql, f)}`;
+  return r.n;
+}
+
+export async function listJobs(sql: Sql, f: JobFilters, limit = 200): Promise<JobListRow[]> {
   const where = jobConditions(sql, f);
   const order =
     f.sort === "date"
@@ -118,7 +133,7 @@ export async function listJobs(sql: Sql, f: JobFilters, limit = 200): Promise<Jo
         : f.sort === "decouverte"
           ? sql`j.first_seen_at desc`
           : sql`j.score desc nulls last, coalesce(j.published_at, j.first_seen_at) desc`;
-  return sql<JobRow[]>`select j.*, ${SOURCES_SUBQUERY(sql)} from jobs j where ${where} order by ${order} limit ${limit}`;
+  return sql<JobListRow[]>`select ${LIST_COLUMNS(sql)} from jobs j where ${where} order by ${order}, j.id limit ${limit}`;
 }
 
 export async function getJob(sql: Sql, id: string): Promise<JobRow | null> {
@@ -180,32 +195,46 @@ export async function applyMutation(sql: Sql, input: unknown): Promise<void> {
 
 // --- Tableau de bord -----------------------------------------------------------
 
+/** Taille de la file de tri chargée d'avance : les décisions s'enchaînent sans attendre le serveur. */
+const QUEUE_SIZE = 12;
+
 export async function dashboard(sql: Sql) {
-  const [counts] = await sql<{ new_today: number; relevant_today: number; relevant_total: number; to_sort: number }[]>`
-    select
-      count(*) filter (where first_seen_at > now() - interval '24 hours' and (score_details->>'excluded') is null)::int as new_today,
-      count(*) filter (where first_seen_at > now() - interval '24 hours' and score >= 70 and (score_details->>'excluded') is null)::int as relevant_today,
-      count(*) filter (where score >= 70 and (score_details->>'excluded') is null and status not in ('ignoree') and availability <> 'expiree')::int as relevant_total,
-      count(*) filter (where status = 'nouvelle' and (score_details->>'excluded') is null and availability <> 'expiree' and score >= 40)::int as to_sort
-    from jobs`;
-  const top = await sql<JobRow[]>`select j.*, ${SOURCES_SUBQUERY(sql)} from jobs j
-    where (j.score_details->>'excluded') is null and j.status in ('nouvelle', 'a_etudier', 'a_postuler', 'plus_tard') and j.availability <> 'expiree'
-    order by j.score desc nulls last, coalesce(j.published_at, j.first_seen_at) desc limit 3`;
-  const queue = await sql<JobRow[]>`select j.*, ${SOURCES_SUBQUERY(sql)} from jobs j
-    where (j.score_details->>'excluded') is null and j.status = 'nouvelle' and j.availability <> 'expiree' and j.score >= 40
-    order by j.score desc nulls last limit 1`;
-  const urgent = await sql<JobRow[]>`select j.*, ${SOURCES_SUBQUERY(sql)} from jobs j
-    where (j.score_details->>'excluded') is null and j.score >= 65 and j.status in ('nouvelle', 'a_etudier', 'a_postuler', 'plus_tard')
-      and j.valid_through is not null and j.valid_through between now() and now() + interval '5 days'
-    order by j.valid_through asc limit 5`;
-  const [lastRun] = await sql<{ id: number; started_at: Date; finished_at: Date | null; status: string; stats: unknown }[]>`
-    select id, started_at, finished_at, status, stats from sync_runs order by started_at desc limit 1`;
-  const sources = await sql<{ source: string; last_success_at: Date | null; last_error_at: Date | null; last_error: string | null; last_count: number | null }[]>`
-    select source, last_success_at, last_error_at, last_error, last_count from source_status order by source`;
-  return { counts, top, next: queue[0] ?? null, urgent, lastRun: lastRun ?? null, sources };
+  const salaried = sql`(j.score_details->>'excluded') is null and j.availability <> 'expiree' and j.contract <> 'FREELANCE'`;
+  const [counts, ranked, urgent, lastRun, sources] = await Promise.all([
+    sql<{ new_today: number; relevant_total: number; to_sort: number; freelance: number }[]>`
+      select
+        count(*) filter (where ${salaried} and first_seen_at > now() - interval '24 hours' and status <> 'ignoree')::int as new_today,
+        count(*) filter (where ${salaried} and score >= 70 and status <> 'ignoree')::int as relevant_total,
+        count(*) filter (where ${salaried} and status = 'nouvelle' and score >= 40)::int as to_sort,
+        count(*) filter (where contract = 'FREELANCE' and (score_details->>'excluded') is null and availability <> 'expiree' and status = 'nouvelle')::int as freelance
+      from jobs j`,
+    // « Plus tard » sort du top : ces offres se retrouvent dans Offres > Plus tard.
+    sql<JobListRow[]>`select ${LIST_COLUMNS(sql)} from jobs j
+      where ${salaried} and j.status in ('nouvelle', 'a_etudier', 'a_postuler')
+      order by j.score desc nulls last, coalesce(j.published_at, j.first_seen_at) desc, j.id limit 3`,
+    sql<JobListRow[]>`select ${LIST_COLUMNS(sql)} from jobs j
+      where ${salaried} and j.score >= 65 and j.status in ('nouvelle', 'a_etudier', 'a_postuler', 'plus_tard')
+        and j.valid_through between now() and now() + interval '5 days'
+      order by j.valid_through asc limit 5`,
+    sql<{ id: number; started_at: Date; finished_at: Date | null; status: string }[]>`
+      select id, started_at, finished_at, status from sync_runs order by started_at desc limit 1`,
+    sourceStatus(sql),
+  ]);
+  // La file ne répète pas les offres du top 3.
+  const shown = ranked.map((j) => j.id);
+  const queue = await sql<JobListRow[]>`select ${LIST_COLUMNS(sql)} from jobs j
+    where ${salaried} and j.status = 'nouvelle' and j.score >= 40 ${shown.length ? sql`and j.id not in ${sql(shown)}` : sql``}
+    order by j.score desc nulls last, coalesce(j.published_at, j.first_seen_at) desc, j.id limit ${QUEUE_SIZE}`;
+  const toSort = counts[0].to_sort - ranked.filter((j) => j.status === "nouvelle" && (j.score ?? 0) >= 40).length;
+  return { counts: { ...counts[0], to_sort: toSort }, top: ranked, queue, urgent, lastRun: lastRun[0] ?? null, sources };
 }
 
-export async function syncHistory(sql: Sql, limit = 30) {
+export async function sourceStatus(sql: Sql) {
+  return sql<{ source: string; last_success_at: Date | null; last_error_at: Date | null; last_error: string | null; last_count: number | null }[]>`
+    select source, last_success_at, last_error_at, last_error, last_count from source_status order by source`;
+}
+
+export async function syncHistory(sql: Sql, limit = 10) {
   return sql<{ id: number; started_at: Date; finished_at: Date | null; status: string; trigger: string; stats: { totals?: { created: number; updated: number; merged: number }; sources?: { source: string; status: string; message?: string; fetched: number; created: number; warnings: string[] }[] } | null; errors: unknown }[]>`
     select id, started_at, finished_at, status, trigger, stats, errors from sync_runs order by started_at desc limit ${limit}`;
 }

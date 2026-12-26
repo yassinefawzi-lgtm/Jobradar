@@ -5,8 +5,10 @@ import type { Contract, Remote, Salary, Zone } from "../types";
 import {
   BAC5_SIGNALS,
   ENGINEER_TITLE,
+  EXCLUDED_FREELANCE_TITLES,
   EXCLUDED_TITLES,
   FAMILY_DEFS,
+  FRANCHISE_SIGNALS,
   JUNIOR_SIGNALS,
   MANAGER_TITLE,
   OTHER_SKILLS,
@@ -26,6 +28,8 @@ export interface ScoreInput {
   descriptionPartial: boolean;
   contract: Contract;
   contractMonths: number | null;
+  /** Libellé du contrat tel que publié (ex. « Franchise »). */
+  contractRaw?: string | null;
   remote: Remote;
   zone: Zone;
   distanceKm: number | null;
@@ -129,6 +133,8 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
   const pros: string[] = [];
   const cons: string[] = [];
   let excluded: string | null = null;
+  // Une mission freelance a son propre onglet : règles d'exclusion en plus, salaire non comparé au minimum salarié.
+  const freelance = input.contract === "FREELANCE";
 
   // --- Exclusions dures (sans IA) -------------------------------------------
   const companyNorm = normalizeCompany(input.company);
@@ -141,8 +147,14 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
     const hit = EXCLUDED_TITLES.find((e) => e.pattern.test(titleF));
     if (hit) excluded = hit.reason;
   }
+  if (!excluded && freelance) {
+    excluded =
+      EXCLUDED_FREELANCE_TITLES.find((e) => e.pattern.test(titleF))?.reason ??
+      (FRANCHISE_SIGNALS.test(`${fold(input.contractRaw)} ${allF}`) ? "Franchise ou réseau, pas une mission" : null);
+  }
+  const acceptHybrid = prefs.acceptHybridElsewhere || freelance;
   if (!excluded) {
-    if (input.zone === "autre" && !(input.remote === "hybride" && prefs.acceptHybridElsewhere)) excluded = "Hors zone";
+    if (input.zone === "autre" && !(input.remote === "hybride" && acceptHybrid)) excluded = "Hors zone";
     if (input.zone === "caen" && !prefs.acceptCaen) excluded = "Hors zone (Caen désactivé)";
     if (input.zone === "teletravail" && !prefs.acceptFullRemote) excluded = "Télétravail complet désactivé";
   }
@@ -252,7 +264,7 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
       pros.push("100 % télétravail");
       break;
     case "autre":
-      locRatio = input.remote === "hybride" && prefs.acceptHybridElsewhere ? 0.3 : 0;
+      locRatio = input.remote === "hybride" && acceptHybrid ? 0.3 : 0;
       locNotes.push(`Hors zone${d !== null ? ` (${Math.round(d)} km de Rouen)` : ""}`);
       break;
     default:
@@ -267,13 +279,18 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
 
   // --- Rémunération ---------------------------------------------------------
   const salNotes: string[] = [];
-  const ref = referenceAnnual(input.salary);
+  // Un tarif de mission (jour, heure, forfait) ne se compare pas à un salaire brut annuel.
+  const ref = freelance ? null : referenceAnnual(input.salary);
   let salRatio = 0.6;
   let salNeutral = false;
   if (ref === null) {
     salNeutral = true;
     salNotes.push(
-      input.salary?.estimated
+      freelance
+        ? input.salary
+          ? "Tarif de mission publié, non comparé à ton minimum salarié : contribution neutre"
+          : "Tarif non communiqué : contribution neutre"
+        : input.salary?.estimated
         ? "Seule une estimation de la source est disponible : contribution neutre"
         : input.salary?.warnings.includes("montant_incoherent")
           ? "Montant publié incohérent : contribution neutre"

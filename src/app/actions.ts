@@ -7,13 +7,59 @@ import { checkPassword, createSessionToken, SESSION_COOKIE, SESSION_DAYS, verify
 import { db } from "@/lib/db/client";
 import { applyMutation } from "@/lib/db/jobs";
 import { z } from "zod";
-import { followUp, markApplied, prepareApplication, savePackEdits, saveProfileYaml } from "@/lib/apply/service";
+import { followUp, getApplication, markApplied, prepareApplication, savePackEdits, saveProfileYaml } from "@/lib/apply/service";
+import { aiConfigured } from "@/lib/ai/claude";
 import { VARIANTS } from "@/lib/apply/pack";
+
+const uuid = z.uuid();
 
 
 async function requireSession() {
   const store = await cookies();
   if (!(await verifySessionToken(store.get(SESSION_COOKIE)?.value))) redirect("/connexion");
+}
+
+const quickSchema = z.object({
+  action: z.enum(["status", "read", "favorite", "ignore", "later", "notes"]),
+  id: z.uuid(),
+  value: z.boolean().optional(),
+  status: z.string().optional(),
+  reason: z.string().optional(),
+  notes: z.string().optional(),
+});
+export type QuickInput = z.infer<typeof quickSchema>;
+
+/**
+ * Action rapide depuis une carte : enregistre sans recharger la page, l'affichage étant déjà à jour côté client.
+ * `refresh` : à utiliser quand d'autres écrans doivent refléter le changement tout de suite.
+ */
+export async function quickAction(input: QuickInput, refresh = false): Promise<{ ok: boolean; error?: string }> {
+  await requireSession();
+  try {
+    await applyMutation(db(), quickSchema.parse(input));
+  } catch (err) {
+    console.error("quickAction", err);
+    return { ok: false, error: "Non enregistré. Réessaie." };
+  }
+  if (refresh) revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Ouvre la candidature d'une offre : la génère si elle n'existe pas, sans jamais écraser un brouillon existant. */
+export async function openPack(formData: FormData) {
+  await requireSession();
+  const id = uuid.parse(formData.get("id"));
+  if (!(await getApplication(db(), id))) {
+    await prepareApplication(db(), id, { useAi: aiConfigured() });
+    await markPreparing(id);
+    revalidatePath("/", "layout");
+  }
+  redirect(`/offres/${id}/candidature`);
+}
+
+/** Préparer une candidature fait passer l'offre « à postuler » (sans écraser un statut plus avancé). */
+async function markPreparing(id: string) {
+  await db()`update jobs set status = 'a_postuler', is_read = true, updated_at = now() where id = ${id} and status in ('nouvelle', 'a_etudier', 'plus_tard')`;
 }
 
 /** Toutes les actions sur une offre passent ici : session vérifiée, entrée validée (zod), puis persistance. */
@@ -57,17 +103,13 @@ export async function logout() {
 
 // --- Phase 2 : candidatures ----------------------------------------------------
 
-
-const uuid = z.uuid();
-
 export async function preparePack(formData: FormData) {
   await requireSession();
   const id = uuid.parse(formData.get("id"));
   const variant = z.enum(VARIANTS).optional().parse(formData.get("variant") || undefined);
   const useAi = formData.get("useAi") === "on";
   await prepareApplication(db(), id, { variant, useAi });
-  // Préparer une candidature fait passer l'offre « à postuler » (sans écraser un statut plus avancé).
-  await db()`update jobs set status = 'a_postuler', is_read = true, updated_at = now() where id = ${id} and status in ('nouvelle', 'a_etudier', 'plus_tard')`;
+  await markPreparing(id);
   revalidatePath("/", "layout");
   redirect(`/offres/${id}/candidature`);
 }

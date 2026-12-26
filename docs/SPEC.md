@@ -39,7 +39,8 @@ médicales réglementées, postes de direction (« directeur », « head of ») 
 - **Zone secondaire** : Caen et périphérie ; 100 % télétravail depuis la France ; hybride ailleurs si les
   déplacements sont raisonnables (paramètre : jours sur site par semaine × distance).
 - **Contrats** : CDI prioritaire ; CDD accepté, de préférence 6 mois et plus. Exclus par défaut :
-  alternance, stage, intérim, freelance seul.
+  alternance, stage, intérim. Freelance : onglet séparé, vraies missions seulement (vente à la commission, mandats,
+  courtage et franchises écartés) ; hybride hors zone accepté ; tarif jamais comparé au minimum salarié.
 - **Salaire** : minimum 2 000 € net/mois (≈ 31-32 k€ brut/an), préférence ≥ 35 k€ brut/an.
   Ne pas éliminer les offres sans salaire. Distinguer brut annuel, brut mensuel, net estimé, avantages.
   Un 13e mois ne double pas la rémunération. Taux horaire → annuel sur 35 h.
@@ -50,7 +51,7 @@ médicales réglementées, postes de direction (« directeur », « head of ») 
 
 ## 4. Navigation et écran du matin
 
-Onglets : **Aujourd'hui** · **Offres** · **Spontanées** · **Candidatures** · **Stats** · **Profil**.
+Onglets : **Aujourd'hui** · **Offres** · **Freelance** · **Spontanées** · **Candidatures** · **Stats** · **Profil**.
 Interface en français, cartes lisibles, thème clair et sombre, rapide et réellement utilisable sur iPhone.
 
 **Aujourd'hui** :
@@ -173,7 +174,7 @@ Pondération initiale : missions et compétences 35 · expérience et prérequis
 télétravail 20 · rémunération 15 · fraîcheur 10. Déterministe, testable, configurable.
 
 Ordre des opérations :
-1. **Exclusions dures, sans IA** : stage, alternance, intérim, freelance seul, hors zone, entreprise
+1. **Exclusions dures, sans IA** : stage, alternance, intérim, hors zone, entreprise
    exclue, métiers écartés (§2).
 2. **Extraction structurée par IA** (si clé disponible), en cache : contrat, durée, jours de télétravail,
    salaire (min, max, période, brut/net), années d'expérience exigées, diplôme exigé, outils cités,

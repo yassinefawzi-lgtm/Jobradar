@@ -63,10 +63,12 @@ export function contractLabel(contract: string, months: number | null): string {
   if (contract === "CDD") return months ? `CDD ${months} mois` : "CDD";
   if (contract === "INCONNU") return "Contrat non précisé";
   if (contract === "AUTRE") return "Autre contrat";
+  if (contract === "FREELANCE") return months ? `Freelance, ${months} mois` : "Freelance";
   return contract === "INTERIM" ? "Intérim" : contract;
 }
 
 export function locationLabel(city: string | null, zone: string, distanceKm: number | null): string {
+  if (!city && zone === "teletravail") return REMOTE_LABELS.total;
   const place = city ?? "Lieu non précisé";
   if (distanceKm === null) return place;
   const ref = zone === "caen" ? "Caen" : "Rouen";

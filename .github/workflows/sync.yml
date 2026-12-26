@@ -12,6 +12,10 @@ on:
       days:
         description: "Fenêtre de recherche en jours (vide = automatique)"
         required: false
+      recalcul_seul:
+        description: "Recalculer les scores sans collecte (après un changement de règles)"
+        type: boolean
+        default: false
 
 concurrency:
   group: synchro
@@ -61,7 +65,12 @@ jobs:
         run: pnpm db:migrate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      - if: steps.gate.outputs.run == 'true'
+      - if: steps.gate.outputs.run == 'true' && inputs.recalcul_seul
+        name: Recalcul des scores
+        run: pnpm rescore
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - if: steps.gate.outputs.run == 'true' && !inputs.recalcul_seul
         name: Collecte, scores et résumé
         run: |
           ARGS="--trigger ${{ github.event_name == 'schedule' && 'planifie' || 'manuel' }} --notify"

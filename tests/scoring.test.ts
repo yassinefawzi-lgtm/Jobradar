@@ -142,4 +142,48 @@ describe("scoring", () => {
     assert.equal(categoryFor(60), "Ambitieuse ou à vérifier");
     assert.equal(categoryFor(30), "Peu pertinent");
   });
+
+  it("freelance : les vraies missions passent, les offres à la commission et franchises sont écartées", () => {
+    const f = (title: string, over: Partial<ScoreInput> = {}) =>
+      scoreJob({ ...base, contract: "FREELANCE", zone: "teletravail", remote: "total", distanceKm: null, description: null, salary: null, title, ...over }, DEFAULT_PREFERENCES, NOW);
+    for (const t of [
+      "Media Buyer : gestion de comptes publicitaires Meta et Google Ads (freelance)",
+      "Consultant.e en transformation digitale (FREELANCE/INDEPENDANT.E)",
+      "Consultant senior en stratégie de communication digitale — Indépendant",
+      "Formateur ou formatrice indépendant(e) en IA générative et automatisation",
+      "Digital Performance Manager — SEO/GEO & données produit (freelance)",
+      "Chef·fe de projet freelance",
+    ])
+      assert.equal(f(t).excluded, null, t);
+    for (const t of [
+      "Agent commercial indépendant multicartes",
+      "Conseiller en gestion de patrimoine CDI / indépendant",
+      "Conseiller immobilier indépendant – Des acheteurs vous attendent",
+      "Consultant immobilier indépendant",
+      "Courtier en énergie B2B – Indépendant",
+      "Mandataire en Assurances",
+      "SDR / Cold caller - Freelance",
+      "Appointment Setter Freelance",
+      "Chargé·e de prospection freelance",
+      "Téléprospecteur / Téléprospectrice indépendant(e) (BtoB)",
+      "Téléconseiller indépendant",
+      "Prise de rendez-vous par téléphone - Indépendant",
+      "Ambassadeur / Ambassadrice indépendant(e)",
+      "Responsable d'agence d'intérim indépendant",
+      "Consultant en recrutement indépendant",
+    ])
+      assert.ok(f(t).excluded, t);
+    assert.match(f("Directeur communication et marketing digital", { contractRaw: "Franchise" }).excluded!, /Franchise/);
+    assert.equal(f("Chef de projet CRM", { zone: "autre", remote: "aucun" }).excluded, "Hors zone");
+    assert.equal(f("Chef de projet CRM", { zone: "autre", remote: "hybride" }).excluded, null);
+  });
+
+  it("freelance : un tarif journalier n'est jamais comparé au minimum salarié", () => {
+    const f = scoreJob({ ...base, contract: "FREELANCE", salary: normalizeSalary({ raw: "100 € par jour" }) }, DEFAULT_PREFERENCES, NOW);
+    const s = f.subscores.find((x) => x.key === "salary")!;
+    assert.equal(s.neutral, true);
+    assert.ok(!f.obstacles.some((o) => /minimum/.test(o)));
+    // Les règles freelance ne débordent pas sur les offres salariées.
+    assert.equal(scoreJob({ ...base, title: "Chargé de marketing assurances" }, DEFAULT_PREFERENCES, NOW).excluded, null);
+  });
 });

@@ -104,7 +104,7 @@ export async function prepareApplication(
   const job = await getJob(sql, jobId);
   if (!job) throw new Error("Offre introuvable");
   const [profile, prefs] = await Promise.all([loadProfile(sql), loadPreferences(sql)]);
-  const offer: OfferInput = { title: job.title, company: job.company, description: job.description, family: (job.score_details?.family ?? null) as Family | null };
+  const offer: OfferInput = { title: job.title, company: job.company, description: job.description, family: (job.score_details?.family ?? null) as Family | null, freelance: job.contract === "FREELANCE" };
   const prefsText = preferencesText(prefs);
   const draft = generatePack(offer, profile.facts, profile.index, prefs, { variant: opts.variant });
 
@@ -207,6 +207,7 @@ export async function followUp(sql: Sql, jobId: string, action: "relance_faite" 
 
 export interface BoardRow {
   job_id: string;
+  contract: string;
   title: string;
   company: string | null;
   city: string | null;
@@ -221,7 +222,7 @@ export interface BoardRow {
 
 export async function board(sql: Sql): Promise<BoardRow[]> {
   return sql<BoardRow[]>`
-    select j.id as job_id, j.title, j.company, j.city, j.score, j.status, a.applied_at, a.next_action, a.next_action_at,
+    select j.id as job_id, j.title, j.company, j.city, j.score, j.status, j.contract, a.applied_at, a.next_action, a.next_action_at,
       (select s.url from job_sources s where s.job_id = j.id order by s.first_seen_at limit 1) as url,
       a.id is not null as has_pack
     from jobs j left join applications a on a.job_id = j.id
@@ -231,7 +232,7 @@ export async function board(sql: Sql): Promise<BoardRow[]> {
 
 export async function dueFollowUps(sql: Sql, now = new Date()): Promise<BoardRow[]> {
   return sql<BoardRow[]>`
-    select j.id as job_id, j.title, j.company, j.city, j.score, j.status, a.applied_at, a.next_action, a.next_action_at,
+    select j.id as job_id, j.title, j.company, j.city, j.score, j.status, j.contract, a.applied_at, a.next_action, a.next_action_at,
       null::text as url, true as has_pack
     from applications a join jobs j on j.id = a.job_id
     where a.next_action_at is not null and a.next_action_at <= ${now} and j.status in ('candidature_envoyee', 'relance_prevue')

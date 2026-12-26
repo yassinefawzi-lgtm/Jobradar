@@ -51,7 +51,7 @@ export function buildUserPrompt(offer: OfferInput, facts: Fact[], draft: Pack): 
     .map((f) => JSON.stringify({ id: f.id, type: f.kind, texte: f.text, ...(f.letter ? { lettre: f.letter } : {}), ...(f.parent ? { experience: f.parent } : {}) }))
     .join("\n");
   const description = (offer.description ?? "").slice(0, 8000);
-  return `<faits>\n${factLines}\n</faits>\n\n<annonce>\nIntitulé : ${offer.title}\nEntreprise : ${offer.company ?? "non précisée"}\n\n${description}\n</annonce>\n\n<brouillon>\n${JSON.stringify(draft)}\n</brouillon>\n\nRédige le pack candidature pour cette offre. Variante conseillée : ${draft.variant}.`;
+  return `<faits>\n${factLines}\n</faits>\n\n<annonce>\nIntitulé : ${offer.title}${offer.freelance ? "\nNature : mission freelance (réponds par une proposition de mission, pas une candidature salariée ; ne propose aucun tarif)" : ""}\nEntreprise : ${offer.company ?? "non précisée"}\n\n${description}\n</annonce>\n\n<brouillon>\n${JSON.stringify(draft)}\n</brouillon>\n\nRédige le pack candidature pour cette offre. Variante conseillée : ${draft.variant}.`;
 }
 
 function toSentence(x: { text: string; sources: string[] }): Sentence {

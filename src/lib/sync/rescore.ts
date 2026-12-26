@@ -22,6 +22,7 @@ interface Row {
   salary: Salary | null;
   published_at: Date | null;
   first_seen_at: Date;
+  contract_raw: string | null;
   raw_salary: { salaryRaw: string | null; salaryStructured: RawJob["salaryStructured"] } | null;
 }
 
@@ -30,6 +31,7 @@ export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise
   const rows = await sql<Row[]>`
     select id, title, company, description, description_partial, contract, contract_months, remote, zone, lat, lon,
       distance_km, salary, published_at, first_seen_at,
+      (select string_agg(s.raw->>'contractRaw', ' ') from job_sources s where s.job_id = jobs.id) as contract_raw,
       (select jsonb_build_object('salaryRaw', s.raw->'salaryRaw', 'salaryStructured', s.raw->'salaryStructured')
          from job_sources s where s.job_id = jobs.id and (s.raw->'salaryStructured' <> 'null'::jsonb or s.raw->'salaryRaw' <> 'null'::jsonb)
          order by s.first_seen_at limit 1) as raw_salary
@@ -60,6 +62,7 @@ export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise
         descriptionPartial: r.description_partial,
         contract: r.contract,
         contractMonths: r.contract_months,
+        contractRaw: r.contract_raw,
         remote: r.remote,
         zone,
         distanceKm,

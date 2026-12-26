@@ -1,4 +1,4 @@
-import type { JobRow } from "./db/jobs";
+import type { JobListRow } from "./db/jobs";
 import { contractLabel, salaryLabel } from "./format";
 import { STATUS_LABELS } from "./types";
 
@@ -10,7 +10,7 @@ function cell(v: unknown): string {
 }
 
 /** CSV séparé par des points-virgules (Excel FR), avec BOM UTF-8. */
-export function toCsv(jobs: JobRow[]): string {
+export function toCsv(jobs: JobListRow[]): string {
   const header = ["Score", "Recommandation", "Titre", "Entreprise", "Ville", "Distance (km)", "Contrat", "Télétravail", "Salaire", "Publiée", "Statut", "Favori", "Notes", "Lien"];
   const rows = jobs.map((j) => [
     j.score,

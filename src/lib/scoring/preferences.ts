@@ -1,15 +1,6 @@
 import { z } from "zod";
 
-/** Familles de métiers (docs/SPEC.md §2). */
-export const FAMILIES = {
-  A: "Marketing digital",
-  B: "CRM et automatisation",
-  C: "Transformation digitale",
-  D: "Conseil fonctionnel et AMOA",
-  E: "Data et opérations",
-  F: "Transversal",
-} as const;
-export type Family = keyof typeof FAMILIES;
+export { FAMILIES, type Family } from "./families";
 
 export const preferencesSchema = z.object({
   rouenRadiusKm: z.number().min(5).max(150),
@@ -40,7 +31,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   acceptCaen: true,
   acceptFullRemote: true,
   acceptHybridElsewhere: false,
-  contracts: { CDI: true, CDD: true, INTERIM: false, STAGE: false, ALTERNANCE: false, FREELANCE: false },
+  contracts: { CDI: true, CDD: true, INTERIM: false, STAGE: false, ALTERNANCE: false, FREELANCE: true },
   minCddMonths: 6,
   minAnnualGross: 31_000,
   preferredAnnualGross: 35_000,

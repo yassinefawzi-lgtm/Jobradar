@@ -97,6 +97,7 @@ export function validatePack(pack: Pack, ctx: ValidationContext): ValidationResu
   }
   const words = wordCount(letterText(pack));
   if (words < 150 || words > 280) issues.push({ path: "letter", level: "alerte", message: `lettre de ${words} mots (objectif 180 à 250)` });
-  if (/a preciser/.test(fold(pack.answers.availability.text))) issues.push({ path: "answers.availability", level: "alerte", message: "disponibilité à préciser" });
+  if (/a preciser/.test(fold(pack.answers.availability.text))) issues.push({ path: "answers.availability", level: "alerte", message: "Disponibilité à préciser dans l'onglet Réponses types." });
+  if (/a preciser/.test(fold(pack.answers.salary.text))) issues.push({ path: "answers.salary", level: "alerte", message: "Tarif à préciser dans l'onglet Réponses types." });
   return { ok: !issues.some((i) => i.level === "erreur"), issues, byPath };
 }
