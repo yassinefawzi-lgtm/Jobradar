@@ -1,9 +1,8 @@
 import type postgres from "postgres";
-import { saveScore } from "../db/repo";
 import { computeZone } from "../normalize/job";
 import { normalizeSalary } from "../normalize/salary";
 import type { Preferences } from "../scoring/preferences";
-import { scoreJob } from "../scoring/score";
+import { scoreJob, type ScoreResult } from "../scoring/score";
 import type { Contract, RawJob, Remote, Salary, Zone } from "../types";
 
 interface Row {
@@ -26,6 +25,8 @@ interface Row {
   raw_salary: { salaryRaw: string | null; salaryStructured: RawJob["salaryStructured"] } | null;
 }
 
+const BATCH = 100;
+
 /** Recalcule le score de toutes les offres non expirées (après une synchro ou un changement de préférences). */
 export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise<number> {
   const rows = await sql<Row[]>`
@@ -37,14 +38,12 @@ export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise
          order by s.first_seen_at limit 1) as raw_salary
     from jobs where availability <> 'expiree' or score is null`;
   const settings = { rouenRadiusKm: prefs.rouenRadiusKm, caenRadiusKm: prefs.caenRadiusKm };
+  const updates: { id: string; salary: Salary | null; zone: Zone; distance_km: number | null; score: number; details: ScoreResult }[] = [];
   for (const r of rows) {
     // Salaire recalculé depuis les données brutes conservées : une correction du code profite aux offres existantes.
     if (r.raw_salary) {
       const salary = normalizeSalary({ raw: r.raw_salary.salaryRaw, structured: r.raw_salary.salaryStructured });
-      if (JSON.stringify(salary) !== JSON.stringify(r.salary)) {
-        r.salary = salary;
-        await sql`update jobs set salary = ${salary ? sql.json(salary as unknown as postgres.JSONValue) : null} where id = ${r.id}`;
-      }
+      r.salary = salary;
     }
     let zone = r.zone;
     let distanceKm = r.distance_km;
@@ -52,7 +51,6 @@ export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise
       const z = computeZone({ lat: r.lat, lon: r.lon }, r.remote, settings);
       zone = z.zone;
       distanceKm = z.distanceKm !== null ? Math.round(z.distanceKm * 10) / 10 : null;
-      if (zone !== r.zone) await sql`update jobs set zone = ${zone}, distance_km = ${distanceKm} where id = ${r.id}`;
     }
     const score = scoreJob(
       {
@@ -72,7 +70,16 @@ export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise
       },
       prefs,
     );
-    await saveScore(sql, r.id, score);
+    updates.push({ id: r.id, salary: r.salary, zone, distance_km: distanceKm, score: score.score, details: score });
+  }
+  // Écriture par lots : une requête par offre prenait plusieurs minutes à distance.
+  // updated_at n'est pas touché : il date la dernière action de l'utilisateur ou de la collecte.
+  for (let i = 0; i < updates.length; i += BATCH) {
+    await sql`
+      update jobs j set salary = nullif(u.salary, 'null'::jsonb), zone = u.zone, distance_km = u.distance_km, score = u.score, score_details = u.details, scored_at = now()
+      from jsonb_to_recordset(${sql.json(updates.slice(i, i + BATCH) as unknown as postgres.JSONValue)}::jsonb)
+        as u(id uuid, salary jsonb, zone text, distance_km double precision, score integer, details jsonb)
+      where j.id = u.id`;
   }
   return rows.length;
 }

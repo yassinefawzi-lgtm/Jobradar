@@ -130,10 +130,6 @@ export async function refreshAvailability(sql: Sql): Promise<void> {
     where availability = 'active' and last_seen_at < now() - interval '21 days' and (valid_through is null or valid_through >= now())`;
 }
 
-export async function saveScore(sql: Sql, jobId: string, score: ScoreResult): Promise<void> {
-  await sql`update jobs set score = ${score.score}, score_details = ${sql.json(asJson(score))}, scored_at = now() where id = ${jobId}`;
-}
-
 export async function startRun(sql: Sql, trigger: string): Promise<number> {
   const [r] = await sql<{ id: number }[]>`insert into sync_runs (trigger) values (${trigger}) returning id`;
   return r.id;

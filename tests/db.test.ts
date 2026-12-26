@@ -11,6 +11,7 @@ import { DEFAULT_PREFERENCES } from "../src/lib/scoring/preferences";
 import { scoreJob } from "../src/lib/scoring/score";
 import type { RawJob } from "../src/lib/types";
 import type { Connector } from "../src/lib/sources/types";
+import { rescoreAll } from "../src/lib/sync/rescore";
 import { runSync } from "../src/lib/sync/run";
 import { sendDigest } from "../src/lib/notify/digest";
 
@@ -163,6 +164,15 @@ describe("base de données", { skip: !url && "TEST_DATABASE_URL non défini" }, 
     assert.ok((await listJobs(sql, { status: "plus_tard" })).some((j) => j.id === id));
     await applyMutation(sql, { action: "status", id, status: before });
     assert.ok((await dashboard(sql)).top.some((j) => j.id === id));
+  });
+
+  it("recalcul par lots : tous les scores sont réécrits, salaire absent = null, date d'action intacte", async () => {
+    const avant = await sql`select id, score, salary, zone, updated_at from jobs where availability <> 'expiree' order by id`;
+    await sql`update jobs set score = 1, score_details = '{}'::jsonb where availability <> 'expiree'`;
+    assert.equal(await rescoreAll(sql, DEFAULT_PREFERENCES), avant.length);
+    assert.deepEqual([...(await sql`select id, score, salary, zone, updated_at from jobs where availability <> 'expiree' order by id`)], [...avant]);
+    const [n] = await sql`select count(*)::int as n from jobs where jsonb_typeof(salary) = 'null'`;
+    assert.equal(n.n, 0);
   });
 
   it("offre enregistrée avec le titre seul : complétée par un e-mail mieux lu, sans écraser l'existant", async () => {
