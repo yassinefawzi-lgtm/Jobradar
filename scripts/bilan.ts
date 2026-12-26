@@ -5,6 +5,12 @@ import { closeDb, db } from "../src/lib/db/client";
 async function main() {
   const sql = db();
   const base = sql`from jobs j join job_sources s on s.job_id = j.id`;
+  // Région seulement (jamais l'adresse complète) : l'application doit tourner à côté de la base.
+  console.log(`Région de la base : ${process.env.DATABASE_URL?.match(/@[^/]*?\b([a-z]{2}-[a-z]+-\d)\b/)?.[1] ?? "non visible dans l'adresse"}`);
+  console.log("Offres freelance");
+  console.table([...(await sql`select j.score, left(j.title, 70) as titre, left(j.company, 25) as entreprise, j.city as ville, j.zone, j.remote, j.salary->>'raw' as remuneration, j.score_details->>'excluded' as motif,
+      (select string_agg(distinct s.source, ',') from job_sources s where s.job_id = j.id) as sources, (select left(s.raw->>'contractRaw', 40) from job_sources s where s.job_id = j.id limit 1) as contrat_lu
+      from jobs j where j.contract = 'FREELANCE' order by j.score desc, j.title limit 120`)]);
   console.log("Par source");
   console.table(
     [...(await sql`select s.source, count(*)::int as total,
