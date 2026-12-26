@@ -168,8 +168,7 @@ export function generatePack(offer: OfferInput, facts: Facts, flat: Map<string, 
       ],
     },
     answers: {
-      // Aucun tarif journalier n'est enregistré dans le profil : on ne l'invente pas.
-      salary: offer.freelance ? s("Tarif : à préciser selon le périmètre et la durée de la mission.", [], "liaison") : s(salaryText, ["preferences"]),
+      salary: offer.freelance ? s(`Mon tarif est de ${formatEuros(prefs.dailyRate)} HT par jour, à ajuster selon le périmètre et la durée de la mission.`, ["preferences"]) : s(salaryText, ["preferences"]),
       availability: s("Disponibilité : à préciser.", [], "liaison"),
       why: s(proofs[0] ? `${offer.freelance ? "Cette mission" : "Ce poste"} correspond à ce que je fais déjà : ${lowerFirst(proofs[0].text)}`.slice(0, 300) : `${offer.freelance ? "Cette mission" : "Ce poste"} correspond à mon expérience en freelance.`, proofs[0]?.sources ?? ["exp.freelance"]),
     },
@@ -207,5 +206,5 @@ function lowerFirst(t: string): string {
 
 /** Texte admis pour la source "preferences" (contrôle anti-invention). */
 export function preferencesText(prefs: Preferences): string {
-  return `prétentions ${formatEuros(prefs.preferredAnnualGross)} minimum ${formatEuros(prefs.minAnnualGross)}`;
+  return `prétentions ${formatEuros(prefs.preferredAnnualGross)} minimum ${formatEuros(prefs.minAnnualGross)}, tarif journalier ${formatEuros(prefs.dailyRate)}`;
 }

@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { readFile, readdir } from "node:fs/promises";
 import { applyMutation, dashboard, getJob, listJobs, countBySource, countJobs } from "../src/lib/db/jobs";
 import { type AiCaller, board, dueFollowUps, followUp, getApplication, markApplied, prepareApplication, savePackEdits } from "../src/lib/apply/service";
-import { loadDedupeIndex, refreshAvailability, upsertJob } from "../src/lib/db/repo";
+import { updatePreferences, loadDedupeIndex, refreshAvailability, upsertJob } from "../src/lib/db/repo";
 import { findDuplicate } from "../src/lib/dedupe/dedupe";
 import { normalizeJob } from "../src/lib/normalize/job";
 import { DEFAULT_PREFERENCES } from "../src/lib/scoring/preferences";
@@ -150,7 +150,13 @@ describe("base de données", { skip: !url && "TEST_DATABASE_URL non défini" }, 
     const { application, validation } = await prepareApplication(sql, m.jobId, { useAi: false });
     assert.ok(validation.ok, JSON.stringify(validation.issues));
     assert.match(application.pack.email.subject, /^Proposition/);
-    assert.doesNotMatch(application.pack.answers.salary.text, /brut|\d/);
+    assert.match(application.pack.answers.salary.text, /300 € HT par jour/);
+    assert.doesNotMatch(JSON.stringify(application.pack), /250/); // le minimum reste privé
+    const prefs = await updatePreferences(sql, { dailyRate: 400, minDailyRate: 350 });
+    assert.deepEqual([prefs.dailyRate, prefs.minDailyRate, prefs.minAnnualGross], [400, 350, DEFAULT_PREFERENCES.minAnnualGross]);
+    const autre = (await updatePreferences(sql, { minCddMonths: 3 }));
+    assert.deepEqual([autre.dailyRate, autre.minCddMonths], [400, 3]);
+    await sql`delete from settings where key = 'preferences'`;
   });
 
   it("tri : la file ne répète pas le top 3, « Plus tard » en sort, l'annulation restaure l'offre", async () => {

@@ -28,7 +28,7 @@ interface Row {
 const BATCH = 100;
 
 /** Recalcule le score de toutes les offres non expirées (après une synchro ou un changement de préférences). */
-export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise<number> {
+export async function rescoreAll(sql: postgres.Sql, prefs: Preferences, opts: { onlyFreelance?: boolean } = {}): Promise<number> {
   const rows = await sql<Row[]>`
     select id, title, company, description, description_partial, contract, contract_months, remote, zone, lat, lon,
       distance_km, salary, published_at, first_seen_at,
@@ -36,7 +36,7 @@ export async function rescoreAll(sql: postgres.Sql, prefs: Preferences): Promise
       (select jsonb_build_object('salaryRaw', s.raw->'salaryRaw', 'salaryStructured', s.raw->'salaryStructured')
          from job_sources s where s.job_id = jobs.id and (s.raw->'salaryStructured' <> 'null'::jsonb or s.raw->'salaryRaw' <> 'null'::jsonb)
          order by s.first_seen_at limit 1) as raw_salary
-    from jobs where availability <> 'expiree' or score is null`;
+    from jobs where (availability <> 'expiree' or score is null) ${opts.onlyFreelance ? sql`and contract = 'FREELANCE'` : sql``}`;
   const settings = { rouenRadiusKm: prefs.rouenRadiusKm, caenRadiusKm: prefs.caenRadiusKm };
   const updates: { id: string; salary: Salary | null; zone: Zone; distance_km: number | null; score: number; details: ScoreResult }[] = [];
   for (const r of rows) {

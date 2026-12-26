@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { ProfileEditor } from "./profile-editor";
 import { loadProfile } from "@/lib/apply/service";
 import { db } from "@/lib/db/client";
+import { loadPreferences } from "@/lib/db/repo";
+import { RatesForm } from "./rates-form";
 
 export const metadata: Metadata = { title: "Profil" };
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
-  const profile = await loadProfile(db());
+  const [profile, prefs] = await Promise.all([loadProfile(db()), loadPreferences(db())]);
   const groups = [
     { title: "Réalisations", items: profile.flat.filter((f) => f.kind === "realisation" || f.kind === "projet") },
     { title: "Compétences", items: profile.flat.filter((f) => f.kind === "competence") },
@@ -22,6 +24,7 @@ export default async function ProfilePage() {
           {profile.origin === "base" ? "modifiée dans l'application" : "fichier du dépôt"}).
         </p>
       </header>
+      <RatesForm dailyRate={prefs.dailyRate} minDailyRate={prefs.minDailyRate} />
       {groups.map((g) => (
         <section key={g.title} className="card p-4">
           <h2 className="font-semibold">{g.title}</h2>

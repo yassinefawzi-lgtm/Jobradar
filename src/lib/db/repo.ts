@@ -14,9 +14,11 @@ export async function loadPreferences(sql: Sql): Promise<Preferences> {
   return mergePreferences(rows[0]?.value);
 }
 
-export async function savePreferences(sql: Sql, prefs: Preferences): Promise<void> {
-  await sql`insert into settings (key, value) values ('preferences', ${sql.json(asJson(prefs))})
-    on conflict (key) do update set value = excluded.value, updated_at = now()`;
+/** Enregistre seulement les préférences modifiées : les autres continuent de suivre les valeurs par défaut. */
+export async function updatePreferences(sql: Sql, patch: Partial<Preferences>): Promise<Preferences> {
+  await sql`insert into settings (key, value) values ('preferences', ${sql.json(asJson(patch))})
+    on conflict (key) do update set value = settings.value || excluded.value, updated_at = now()`;
+  return loadPreferences(sql);
 }
 
 export function geocodeCacheFor(sql: Sql): GeocodeCache {

@@ -6,6 +6,9 @@ import { redirect } from "next/navigation";
 import { checkPassword, createSessionToken, SESSION_COOKIE, SESSION_DAYS, verifySessionToken } from "@/lib/auth";
 import { db } from "@/lib/db/client";
 import { applyMutation } from "@/lib/db/jobs";
+import { updatePreferences } from "@/lib/db/repo";
+import { preferencesSchema } from "@/lib/scoring/preferences";
+import { rescoreAll } from "@/lib/sync/rescore";
 import { z } from "zod";
 import { followUp, getApplication, markApplied, prepareApplication, savePackEdits, saveProfileYaml } from "@/lib/apply/service";
 import { aiConfigured } from "@/lib/ai/claude";
@@ -160,6 +163,20 @@ export async function saveProfile(_prev: { errors?: string[]; ok?: boolean } | u
   const r = await saveProfileYaml(db(), yaml);
   if (!r.ok) return { errors: r.errors };
   revalidatePath("/profil");
+  return { ok: true };
+}
+
+const ratesSchema = z
+  .object({ dailyRate: preferencesSchema.shape.dailyRate, minDailyRate: preferencesSchema.shape.minDailyRate })
+  .refine((r) => r.minDailyRate <= r.dailyRate);
+
+export async function saveRates(_prev: { error?: string; ok?: boolean } | undefined, formData: FormData) {
+  await requireSession();
+  const parsed = ratesSchema.safeParse({ dailyRate: Number(formData.get("dailyRate")), minDailyRate: Number(formData.get("minDailyRate")) });
+  if (!parsed.success) return { error: "Deux montants entiers entre 50 et 3 000 €, avec un minimum inférieur ou égal au tarif." };
+  const prefs = await updatePreferences(db(), parsed.data);
+  await rescoreAll(db(), prefs, { onlyFreelance: true });
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 

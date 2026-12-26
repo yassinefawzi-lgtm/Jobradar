@@ -40,7 +40,8 @@ médicales réglementées, postes de direction (« directeur », « head of ») 
   déplacements sont raisonnables (paramètre : jours sur site par semaine × distance).
 - **Contrats** : CDI prioritaire ; CDD accepté, de préférence 6 mois et plus. Exclus par défaut :
   alternance, stage, intérim. Freelance : onglet séparé, vraies missions seulement (vente à la commission, mandats,
-  courtage et franchises écartés) ; hybride hors zone accepté ; tarif jamais comparé au minimum salarié.
+  courtage et franchises écartés) ; hybride hors zone accepté ; tarif jamais comparé au
+  minimum salarié mais au tarif journalier (300 € visé, 250 € minimum, modifiables dans Profil).
 - **Salaire** : minimum 2 000 € net/mois (≈ 31-32 k€ brut/an), préférence ≥ 35 k€ brut/an.
   Ne pas éliminer les offres sans salaire. Distinguer brut annuel, brut mensuel, net estimé, avantages.
   Un 13e mois ne double pas la rémunération. Taux horaire → annuel sur 35 h.

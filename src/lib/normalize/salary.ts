@@ -183,6 +183,18 @@ export function referenceAnnual(s: Salary | null): number | null {
   return s.annualMax ?? s.annualMin;
 }
 
+/** Heures d'une journée de mission, pour comparer un tarif horaire à un tarif journalier. */
+export const HOURS_PER_DAY = 7;
+
+/** Tarif journalier de référence d'une mission. Un forfait au mois ou à l'année n'est pas converti : le nombre de jours est inconnu. */
+export function referenceDaily(s: Salary | null): number | null {
+  if (!s || s.estimated || (s.period !== "jour" && s.period !== "heure")) return null;
+  const values = [s.min, s.max].filter((v): v is number => v !== null);
+  if (!values.length) return null;
+  const mid = values.reduce((a, b) => a + b, 0) / values.length;
+  return Math.round(s.period === "heure" ? mid * HOURS_PER_DAY : mid);
+}
+
 /** Net mensuel estimé (avant impôt) à partir d'un brut annuel, sur 12 mois. */
 export function estimatedNetMonthly(annualGross: number): number {
   return Math.round((annualGross * NET_RATIO) / 12);

@@ -12,6 +12,9 @@ export const preferencesSchema = z.object({
   minCddMonths: z.number().min(0).max(36),
   minAnnualGross: z.number().min(0),
   preferredAnnualGross: z.number().min(0),
+  /** Missions freelance, en € HT par jour : tarif proposé et plancher accepté. */
+  dailyRate: z.number().int().min(50).max(3000),
+  minDailyRate: z.number().int().min(50).max(3000),
   maxYearsRequired: z.number().min(0).max(20),
   weights: z.object({
     missions: z.number().min(0),
@@ -35,6 +38,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   minCddMonths: 6,
   minAnnualGross: 31_000,
   preferredAnnualGross: 35_000,
+  dailyRate: 300,
+  minDailyRate: 250,
   maxYearsRequired: 4,
   weights: { missions: 35, experience: 20, location: 20, salary: 15, freshness: 10 },
   excludedCompanies: [],

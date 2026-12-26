@@ -1,4 +1,4 @@
-import { referenceAnnual } from "../normalize/salary";
+import { HOURS_PER_DAY, referenceAnnual, referenceDaily } from "../normalize/salary";
 import { normalizeCompany } from "../normalize/job";
 import { fold } from "../normalize/text";
 import type { Contract, Remote, Salary, Zone } from "../types";
@@ -283,12 +283,26 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
   const ref = freelance ? null : referenceAnnual(input.salary);
   let salRatio = 0.6;
   let salNeutral = false;
-  if (ref === null) {
+  const daily = freelance ? referenceDaily(input.salary) : null;
+  if (daily !== null) {
+    salNotes.push(`Tarif publié : environ ${daily} € par jour${input.salary?.period === "heure" ? ` (${HOURS_PER_DAY} h)` : ""}, pour un tarif visé de ${prefs.dailyRate} €`);
+    if (daily >= prefs.dailyRate) {
+      salRatio = 1;
+      pros.push(`Tarif publié d'environ ${daily} € par jour`);
+    } else if (daily >= prefs.minDailyRate) salRatio = 0.75;
+    else if (daily >= prefs.minDailyRate * 0.8) {
+      salRatio = 0.4;
+      cons.push(`Tarif sous ton minimum de ${prefs.minDailyRate} € par jour`);
+    } else {
+      salRatio = 0.1;
+      obstacles.push(`Tarif très en dessous de ton minimum de ${prefs.minDailyRate} € par jour`);
+    }
+  } else if (ref === null) {
     salNeutral = true;
     salNotes.push(
       freelance
         ? input.salary
-          ? "Tarif de mission publié, non comparé à ton minimum salarié : contribution neutre"
+          ? "Forfait sans nombre de jours, impossible à comparer à ton tarif journalier : contribution neutre"
           : "Tarif non communiqué : contribution neutre"
         : input.salary?.estimated
         ? "Seule une estimation de la source est disponible : contribution neutre"
@@ -378,6 +392,8 @@ export function scoreJob(input: ScoreInput, prefs: Preferences, now = new Date()
   if (!excluded && obstacles.length >= 2 && recommendation === "Postuler") recommendation = "À tenter";
   // Salaire publié sous le minimum : jamais "Postuler" d'emblée.
   if (!excluded && ref !== null && ref < prefs.minAnnualGross && recommendation === "Postuler") recommendation = "À tenter";
+
+  if (!excluded && daily !== null && daily < prefs.minDailyRate && recommendation === "Postuler") recommendation = "À tenter";
 
   const summary = excluded
     ? `Écartée : ${excluded}`

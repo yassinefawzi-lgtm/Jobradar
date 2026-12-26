@@ -178,11 +178,19 @@ describe("scoring", () => {
     assert.equal(f("Chef de projet CRM", { zone: "autre", remote: "hybride" }).excluded, null);
   });
 
-  it("freelance : un tarif journalier n'est jamais comparé au minimum salarié", () => {
+  it("freelance : tarif comparé au tarif journalier visé, jamais au minimum salarié", () => {
     const f = scoreJob({ ...base, contract: "FREELANCE", salary: normalizeSalary({ raw: "100 € par jour" }) }, DEFAULT_PREFERENCES, NOW);
-    const s = f.subscores.find((x) => x.key === "salary")!;
-    assert.equal(s.neutral, true);
-    assert.ok(!f.obstacles.some((o) => /minimum/.test(o)));
+    assert.ok(f.obstacles.some((o) => /250 € par jour/.test(o)));
+    assert.notEqual(f.recommendation, "Postuler");
+    const points = (rawSalary: string) => {
+      const s = scoreJob({ ...base, contract: "FREELANCE", salary: normalizeSalary({ raw: rawSalary }) }, DEFAULT_PREFERENCES, NOW).subscores.find((x) => x.key === "salary")!;
+      return [s.points, !!s.neutral];
+    };
+    assert.deepEqual(points("De 550 € à 600 € par jour"), [15, false]);
+    assert.deepEqual(points("50 € de l’heure"), [15, false]); // 350 € sur 7 h
+    assert.deepEqual(points("260 € par jour"), [11.3, false]);
+    assert.deepEqual(points("225 € par jour"), [6, false]);
+    assert.deepEqual(points("De 750 € à 2 250 € par mois"), [9, true]); // forfait : jours inconnus
     // Les règles freelance ne débordent pas sur les offres salariées.
     assert.equal(scoreJob({ ...base, title: "Chargé de marketing assurances" }, DEFAULT_PREFERENCES, NOW).excluded, null);
   });
